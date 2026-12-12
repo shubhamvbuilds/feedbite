@@ -1,7 +1,7 @@
 // Feedbite content script: adds a "Summarize" button to LinkedIn posts.
 // Provider config and API calls live in providers.js, which loads first.
 
-const { PROVIDERS, summarize } = globalThis.FeedbiteProviders;
+const { PROVIDERS, SUMMARY_STYLES, DEFAULT_STYLE, summarize } = globalThis.FeedbiteProviders;
 
 // Feed post containers. LinkedIn obfuscates class names but keeps these
 // data attributes stable.
@@ -307,8 +307,13 @@ async function openPanel(post, button) {
       throw new Error("Couldn't find this post's text. Scroll a little and try again.");
     }
 
-    const key = `${provider}|${model}|${hashText(text)}`;
-    const summary = await getCachedSummary(key, () => summarize(text, { provider, apiKey, model }));
+    const style = SUMMARY_STYLES[settings.summaryStyle] ? settings.summaryStyle : DEFAULT_STYLE;
+    const language = typeof settings.summaryLanguage === 'string' ? settings.summaryLanguage : '';
+
+    const key = [provider, model, style, language, hashText(text)].join('|');
+    const summary = await getCachedSummary(key, () =>
+      summarize(text, { provider, apiKey, model, style, language })
+    );
 
     if (panel.isConnected && activePanel === panel) {
       showSummary(panel, summary);
@@ -428,24 +433,66 @@ function showSummary(panel, summary) {
         <line x1="10" x2="8" y1="9" y2="9"></line>
       </svg>
       Post Summary`,
-    bodyHtml: `
-      <div class="feedbite-tldr-section">
-        <div class="tldr-badge">TL;DR</div>
-        <p class="summary-text feedbite-tldr"></p>
-        <hr class="feedbite-divider">
-      </div>
-      <p class="summary-text feedbite-details"></p>`
+    bodyHtml: ''
   });
 
-  const tldr = toDisplayText(summary && summary.tldr);
-  const details = toDisplayText(summary && summary.details);
+  const content = panel.querySelector('.summary-content');
+  const s = summary || {};
+  const blocks = [];
 
-  if (tldr) {
-    panel.querySelector('.feedbite-tldr').textContent = tldr;
-  } else {
-    panel.querySelector('.feedbite-tldr-section').remove();
+  if (s.tldr) {
+    blocks.push(el('div', 'tldr-badge', 'TL;DR'));
+    blocks.push(el('p', 'summary-text feedbite-tldr', s.tldr));
   }
-  panel.querySelector('.feedbite-details').textContent = details;
+
+  // "Worth reading?" style
+  if (s.score) {
+    const verdict = el('div', 'feedbite-verdict');
+    const score = el('div', 'feedbite-score');
+    score.setAttribute('aria-label', `Worth reading: ${s.score} out of 5`);
+    score.append(
+      el('span', 'feedbite-score-label', 'Worth reading'),
+      el('span', 'feedbite-stars', '★'.repeat(s.score) + '☆'.repeat(5 - s.score)),
+      el('span', 'feedbite-score-value', `${s.score}/5`)
+    );
+    verdict.append(score);
+    if (s.hype) {
+      verdict.append(el('span', `feedbite-hype feedbite-hype-${s.hype}`, `Hype: ${s.hype}`));
+    }
+    blocks.push(verdict);
+    if (s.reason) blocks.push(el('p', 'summary-text feedbite-details', s.reason));
+  }
+
+  // "Key takeaways" style
+  if (s.points && s.points.length) {
+    const list = el('ul', 'feedbite-points');
+    s.points.forEach((point) => list.append(el('li', 'summary-text', point)));
+    blocks.push(list);
+  }
+
+  // "TL;DR + summary" style, and the fallback for non-JSON answers
+  if (s.details) {
+    blocks.push(el('p', 'summary-text feedbite-details', s.details));
+  }
+
+  if (!blocks.length) {
+    blocks.push(el('p', 'summary-text', 'The AI returned an empty summary. Try again.'));
+  }
+
+  // Divider between the TL;DR and whatever follows it
+  if (s.tldr && blocks.length > 2) {
+    blocks.splice(2, 0, el('hr', 'feedbite-divider'));
+  }
+
+  content.append(...blocks);
+}
+
+// Create an element with plain-text content (never parsed as HTML).
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = toDisplayText(text);
+  return node;
 }
 
 function showError(panel, message, onRetry) {

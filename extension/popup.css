@@ -186,3 +186,17 @@ button:disabled {
 .error {
   color: #cc1016;
 }
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.section-divider {
+  border-top: 1px solid #e6e9ec;
+  margin: 2px 0;
+}
+
+#styleHelp {
+  margin-top: -10px;
+}

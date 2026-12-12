@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  const { PROVIDERS, verifyApiKey } = globalThis.FeedbiteProviders;
+  const { PROVIDERS, SUMMARY_STYLES, SUMMARY_LANGUAGES, DEFAULT_STYLE, verifyApiKey } = globalThis.FeedbiteProviders;
 
   const providerSelect = document.getElementById('provider');
   const apiKeyLabel = document.getElementById('apiKeyLabel');
@@ -11,6 +11,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const saveBtn = document.getElementById('saveBtn');
   const status = document.getElementById('status');
   const versionEl = document.getElementById('version');
+  const styleSelect = document.getElementById('summaryStyle');
+  const languageSelect = document.getElementById('summaryLanguage');
 
   let statusTimer = null;
 
@@ -32,6 +34,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   showProvider(initialProvider);
+  setupSummaryOptions();
 
   providerSelect.addEventListener('change', () => {
     showProvider(providerSelect.value);
@@ -98,6 +101,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       showStatus('Key verified and saved!', 'success');
     }
   });
+
+  // Style and language don't need a key check, so they save on change.
+  function setupSummaryOptions() {
+    styleSelect.replaceChildren(
+      ...Object.entries(SUMMARY_STYLES).map(([id, style]) => new Option(style.label, id))
+    );
+    languageSelect.replaceChildren(
+      ...SUMMARY_LANGUAGES.map((language) => new Option(language || 'Same as post', language))
+    );
+
+    styleSelect.value = SUMMARY_STYLES[stored.summaryStyle] ? stored.summaryStyle : DEFAULT_STYLE;
+    languageSelect.value = SUMMARY_LANGUAGES.includes(stored.summaryLanguage) ? stored.summaryLanguage : '';
+
+    styleSelect.addEventListener('change', () => saveSummaryOption('summaryStyle', styleSelect.value));
+    languageSelect.addEventListener('change', () => saveSummaryOption('summaryLanguage', languageSelect.value));
+  }
+
+  async function saveSummaryOption(key, value) {
+    stored[key] = value;
+    await chrome.storage.local.set({ [key]: value });
+    showStatus('Saved. New summaries will use this.', 'success');
+  }
 
   function showProvider(provider) {
     const config = PROVIDERS[provider];
