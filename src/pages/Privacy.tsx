@@ -43,8 +43,9 @@ const Privacy = () => {
           <div className="bg-blue-50 border border-blue-100 rounded-xl p-6 mb-10">
             <p className="text-linkedin-blue font-semibold mb-2">Summary</p>
             <p className="text-gray-700">
-              We do not collect, store, or transmit any of your personal data to our servers. 
-              All data stays locally on your device.
+              We do not collect, store, or transmit any of your personal data to our servers.
+              Your API key and settings stay on your device. When you click "Summarize", that
+              post's text is sent directly to the AI provider you selected.
             </p>
           </div>
 
