@@ -1,106 +1,59 @@
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  const { PROVIDERS, verifyApiKey } = globalThis.FeedbiteProviders;
+
   const providerSelect = document.getElementById('provider');
+  const apiKeyLabel = document.getElementById('apiKeyLabel');
   const apiKeyInput = document.getElementById('apiKey');
   const removeKeyBtn = document.getElementById('removeKeyBtn');
+  const keyHelpLink = document.getElementById('keyHelpLink');
   const modelInput = document.getElementById('model');
+  const modelOptions = document.getElementById('modelOptions');
   const saveBtn = document.getElementById('saveBtn');
   const status = document.getElementById('status');
-  const keyHelp = document.getElementById('keyHelp');
+  const versionEl = document.getElementById('version');
 
-  const PROVIDER_DEFAULTS = {
-    groq: {
-      label: 'Groq API Key',
-      placeholder: 'gsk_...',
-      helpUrl: 'https://console.groq.com/keys',
-      helpText: 'console.groq.com',
-      defaultModel: 'llama-3.3-70b-versatile'
-    },
-    openai: {
-      label: 'OpenAI API Key',
-      placeholder: 'sk-...',
-      helpUrl: 'https://platform.openai.com/api-keys',
-      helpText: 'platform.openai.com',
-      defaultModel: 'gpt-4o-mini'
-    },
-    gemini: {
-      label: 'Gemini API Key',
-      placeholder: 'AIza...',
-      helpUrl: 'https://aistudio.google.com/app/apikey',
-      helpText: 'aistudio.google.com',
-      defaultModel: 'gemini-2.5-flash'
+  let statusTimer = null;
+
+  versionEl.textContent = `v${chrome.runtime.getManifest().version}`;
+
+  const stored = await chrome.storage.local.get(null);
+  const initialProvider = PROVIDERS[stored.provider] ? stored.provider : 'groq';
+
+  // Before 1.2 one "customModel" was shared by all providers, so switching
+  // provider kept a model name the new provider doesn't have. Move it to the
+  // provider it was saved for.
+  if (stored.customModel !== undefined) {
+    if (stored.customModel && !stored[`${initialProvider}Model`]) {
+      stored[`${initialProvider}Model`] = stored.customModel;
+      await chrome.storage.local.set({ [`${initialProvider}Model`]: stored.customModel });
     }
-  };
-
-  // Load saved settings
-  chrome.storage.local.get(['provider', 'groqApiKey', 'openaiApiKey', 'geminiApiKey', 'customModel'], (result) => {
-    const currentProvider = result.provider || 'groq';
-    providerSelect.value = currentProvider;
-    updateUIForProvider(currentProvider);
-
-    // Load key for current provider
-    const keyName = `${currentProvider}ApiKey`;
-    const savedKey = result[keyName] || '';
-    apiKeyInput.value = savedKey;
-    toggleRemoveBtn(savedKey);
-
-    if (result.customModel) {
-      modelInput.value = result.customModel;
-    }
-  });
-
-  // Handle provider change
-  providerSelect.addEventListener('change', (e) => {
-    const provider = e.target.value;
-    updateUIForProvider(provider);
-
-    // Try to load saved key for this provider
-    chrome.storage.local.get([`${provider}ApiKey`], (result) => {
-      const savedKey = result[`${provider}ApiKey`] || '';
-      apiKeyInput.value = savedKey;
-      toggleRemoveBtn(savedKey);
-    });
-  });
-
-  function updateUIForProvider(provider) {
-    const config = PROVIDER_DEFAULTS[provider];
-    apiKeyInput.placeholder = config.placeholder;
-    keyHelp.innerHTML = `Get your key from <a href="${config.helpUrl}" target="_blank">${config.helpText}</a>`;
-    modelInput.placeholder = `Default: ${config.defaultModel}`;
+    delete stored.customModel;
+    await chrome.storage.local.remove('customModel');
   }
 
-  function toggleRemoveBtn(value) {
-    removeKeyBtn.style.display = value ? 'flex' : 'none';
-  }
+  showProvider(initialProvider);
 
-  // Handle input changes to show/hide remove button
-  apiKeyInput.addEventListener('input', (e) => {
-    toggleRemoveBtn(e.target.value);
+  providerSelect.addEventListener('change', () => {
+    showProvider(providerSelect.value);
+    clearStatus();
   });
 
-  // Remove key
-  removeKeyBtn.addEventListener('click', () => {
+  apiKeyInput.addEventListener('input', () => {
+    removeKeyBtn.hidden = !apiKeyInput.value;
+  });
+
+  removeKeyBtn.addEventListener('click', async () => {
     const provider = providerSelect.value;
     apiKeyInput.value = '';
-    toggleRemoveBtn('');
-
-    // Clear from storage immediately
-    const settings = {};
-    settings[`${provider}ApiKey`] = '';
-
-    chrome.storage.local.set(settings, () => {
-      showStatus('API Key removed', 'success');
-      // Notify content script
-      chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-        if (tabs[0]) {
-          chrome.tabs.sendMessage(tabs[0].id, { action: "settingsUpdated" });
-        }
-      });
-    });
+    removeKeyBtn.hidden = true;
+    delete stored[`${provider}ApiKey`];
+    await chrome.storage.local.remove(`${provider}ApiKey`);
+    showStatus('API key removed', 'success');
   });
 
-  // Save settings
-  saveBtn.addEventListener('click', () => {
+  saveBtn.addEventListener('click', async () => {
     const provider = providerSelect.value;
+    const config = PROVIDERS[provider];
     const apiKey = apiKeyInput.value.trim();
     const model = modelInput.value.trim();
 
@@ -109,31 +62,89 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const settings = {
-      provider: provider,
-      customModel: model
-    };
+    setBusy(true);
+    showStatus(`Checking your ${config.name} key…`, 'pending', { persist: true });
 
-    // Save key specifically for this provider
-    settings[`${provider}ApiKey`] = apiKey;
+    let warning = '';
+    try {
+      const { allModels, chatModels } = await verifyApiKey(provider, apiKey);
+      fillModelOptions(provider, chatModels);
+      if (model && allModels.length && !allModels.includes(model)) {
+        warning = `Saved, but "${model}" isn't one of your ${config.name} models. Summaries may fail.`;
+      }
+    } catch (err) {
+      if (err && err.kind === 'auth') {
+        setBusy(false);
+        showStatus(err.message, 'error', { persist: true });
+        return;
+      }
+      // Network or provider trouble: the key may still be fine, so save it.
+      warning = `Saved, but couldn't verify the key: ${err && err.message ? err.message : 'unknown error'}`;
+    }
 
-    chrome.storage.local.set(settings, () => {
-      showStatus('Settings saved!', 'success');
-      // Notify content script to reload settings
-      chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-        if (tabs[0]) {
-          chrome.tabs.sendMessage(tabs[0].id, { action: "settingsUpdated" });
-        }
-      });
-    });
+    const update = { provider, [`${provider}ApiKey`]: apiKey };
+    if (model) update[`${provider}Model`] = model;
+    await chrome.storage.local.set(update);
+    if (!model) {
+      await chrome.storage.local.remove(`${provider}Model`);
+      delete stored[`${provider}Model`];
+    }
+    Object.assign(stored, update);
+
+    setBusy(false);
+    if (warning) {
+      showStatus(warning, 'warning', { persist: true });
+    } else {
+      showStatus('Key verified and saved!', 'success');
+    }
   });
 
-  function showStatus(message, type) {
+  function showProvider(provider) {
+    const config = PROVIDERS[provider];
+    providerSelect.value = provider;
+
+    apiKeyLabel.textContent = `${config.name} API Key`;
+    apiKeyInput.placeholder = config.keyPlaceholder;
+    apiKeyInput.value = stored[`${provider}ApiKey`] || '';
+    removeKeyBtn.hidden = !apiKeyInput.value;
+
+    keyHelpLink.href = config.keyHelpUrl;
+    keyHelpLink.textContent = config.keyHelpText;
+
+    modelInput.value = stored[`${provider}Model`] || '';
+    modelInput.placeholder = `Default: ${config.defaultModel}`;
+    fillModelOptions(provider, []);
+  }
+
+  function fillModelOptions(provider, fetchedModels) {
+    const config = PROVIDERS[provider];
+    const ids = [...new Set([...config.suggestedModels, ...fetchedModels.slice().sort()])].slice(0, 40);
+    modelOptions.replaceChildren(
+      ...ids.map((id) => {
+        const option = document.createElement('option');
+        option.value = id;
+        return option;
+      })
+    );
+  }
+
+  function setBusy(busy) {
+    saveBtn.disabled = busy;
+    saveBtn.querySelector('span').textContent = busy ? 'Verifying…' : 'Verify & Save';
+  }
+
+  function clearStatus() {
+    clearTimeout(statusTimer);
+    status.textContent = '';
+    status.className = '';
+  }
+
+  function showStatus(message, type, { persist = false } = {}) {
+    clearTimeout(statusTimer);
     status.textContent = message;
     status.className = type;
-    setTimeout(() => {
-      status.textContent = '';
-      status.className = '';
-    }, 3000);
+    if (!persist) {
+      statusTimer = setTimeout(clearStatus, 3000);
+    }
   }
 });

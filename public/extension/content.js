@@ -1,29 +1,53 @@
-// Main content script for LinkedIn Summarizer
+// Feedbite content script: adds a "Summarize" button to LinkedIn posts.
+// Provider config and API calls live in providers.js, which loads first.
 
-// Configuration
-const PROVIDER_CONFIG = {
-  groq: {
-    url: 'https://api.groq.com/openai/v1/chat/completions',
-    defaultModel: 'llama-3.3-70b-versatile'
-  },
-  openai: {
-    url: 'https://api.openai.com/v1/chat/completions',
-    defaultModel: 'gpt-4o-mini'
-  },
-  gemini: {
-    url: 'https://generativelanguage.googleapis.com/v1beta/models/',
-    defaultModel: 'gemini-2.5-flash'
-  }
-};
+const { PROVIDERS, summarize } = globalThis.FeedbiteProviders;
 
-const DEFAULT_API_KEY = '';
+// Feed post containers. LinkedIn obfuscates class names but keeps these
+// data attributes stable.
+const POST_SELECTOR = 'div[data-urn], div[componentkey^="expandedurn"], div[componentkey^="urn:li:activity"]';
 
-// State
-let isProcessing = false;
-let activeModal = null;
+const POST_TEXT_SELECTORS = [
+  '.feed-shared-update-v2__description',
+  '[data-view-name="feed-commentary"]',
+  '.update-components-text'
+];
 
+// The post's "..." menu button, which the Summarize button sits next to.
+// Class and icon selectors come first because aria-label text is translated
+// into the user's LinkedIn language; the English labels are a last resort.
+const OPTIONS_BUTTON_SELECTORS = [
+  '.feed-shared-control-menu__trigger',
+  'button:has(svg[data-test-icon^="overflow"])',
+  'button:has(use[href*="overflow"])',
+  'button[aria-label="View more options"]',
+  'button[aria-label^="Open control menu"]'
+];
+
+// Where to put the button when the "..." menu button can't be found.
+const ACTOR_FALLBACK_SELECTORS = [
+  '.feed-shared-actor__meta',
+  '.update-components-actor__meta'
+];
+
+// The collapsed "…more" toggle on long posts.
+const SEE_MORE_SELECTORS = [
+  '.feed-shared-inline-show-more-text__see-more-less-toggle[aria-expanded="false"]',
+  'button.see-more[aria-expanded="false"]'
+];
+
+const MIN_POST_CHARS = 50;
+const MAX_CACHE_ENTRIES = 100;
+const PANEL_GAP = 8;
+const PANEL_MARGIN = 16;
+
+let activePanel = null;
 let isInitialized = false;
 let processScheduled = false;
+
+// Summaries for this page session, keyed by provider, model and post text.
+// Holds promises so a second click while a request is in flight reuses it.
+const summaryCache = new Map();
 
 // Content scripts run at document_idle, which can be after the load event has
 // already fired, so initialize immediately in that case.
@@ -33,28 +57,8 @@ if (document.readyState === 'complete') {
   window.addEventListener('load', initSummarizer, { once: true });
 }
 
-// Listen for settings updates
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "settingsUpdated") {
-    // Nothing to do: settings are read fresh on every click
-  }
-});
-
-// Batch post processing into at most one run per animation frame, so bursts
-// of DOM mutations don't trigger hundreds of full-document scans.
-function scheduleProcessPosts() {
-  if (processScheduled) return;
-  processScheduled = true;
-  requestAnimationFrame(() => {
-    processScheduled = false;
-    processPosts();
-  });
-}
-
-// Initialize the summarizer exactly once. LinkedIn is a SPA, but a single
-// body-wide observer already sees the new posts rendered after navigation,
-// so there is no need to re-initialize (which previously leaked observers,
-// intervals and scroll listeners on every route change).
+// Initialize exactly once. LinkedIn is a SPA, but a single body-wide observer
+// already sees the posts rendered after each navigation.
 function initSummarizer() {
   if (isInitialized) return;
   isInitialized = true;
@@ -67,90 +71,127 @@ function initSummarizer() {
       }
     }
   });
-
-  // Observe the entire body for changes as LinkedIn is very dynamic
   observer.observe(document.body, { childList: true, subtree: true });
 
-  // Initial process
   processPosts();
 
-  // Periodic check in case observer misses something
+  // Periodic check in case the observer misses something
   setInterval(processPosts, 3000);
 
-  // Add global scroll listener to close modal
-  window.addEventListener('scroll', handleScroll, { passive: true });
+  // Close the panel with Escape, or by clicking anywhere outside it.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activePanel) {
+      const button = activePanel._button;
+      closePanel();
+      if (button && button.isConnected) button.focus();
+    }
+  });
+
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!activePanel) return;
+      if (activePanel.contains(e.target)) return;
+      // The Summarize button toggles the panel itself in its click handler.
+      if (activePanel._button && activePanel._button.contains(e.target)) return;
+      closePanel();
+    },
+    true
+  );
 }
 
-function handleScroll() {
-  if (activeModal) {
-    closeModal(activeModal);
-  }
-}
-
-// Process all posts in the feed
-function processPosts() {
-  // Find all posts that don't have our button yet
-  // Try multiple selectors for feed posts
-  // The user's HTML shows obfuscated classes but stable data attributes
-  const posts = document.querySelectorAll('div[data-urn], div[componentkey^="expandedurn"], div[componentkey^="urn:li:activity"]');
-
-  posts.forEach((post, index) => {
-    if (post.classList.contains('summarizer-processed')) return;
-
-    // Mark as processed
-    post.classList.add('summarizer-processed');
-
-    // Find the post header/action area
-    // Strategy: Always try to place it next to the "View more options" (three dots) button first.
-    // This is the most consistent element across all post types.
-    const optionsBtn = post.querySelector('button[aria-label="View more options"]');
-    let targetContainer = null;
-    let referenceNode = null;
-
-    if (optionsBtn && optionsBtn.parentElement) {
-      targetContainer = optionsBtn.parentElement;
-      referenceNode = optionsBtn;
-      // Add a class to the container to help with styling if needed
-      targetContainer.classList.add('feedbite-actions-container');
-    } else {
-      // Fallback to the actor meta (User/Company info)
-      targetContainer = post.querySelector('.feed-shared-actor__meta') ||
-        post.querySelector('[data-view-name="feed-header-actor-image"]')?.parentElement?.parentElement ||
-        post.querySelector('[data-view-name="feed-actor-image"]')?.parentElement?.parentElement ||
-        post.querySelector('.update-components-actor__meta');
-    }
-
-    if (!targetContainer) {
-      return;
-    }
-
-    // Find the post content
-    // Look for the text content container
-    const postContent = post.querySelector('.feed-shared-update-v2__description') ||
-      post.querySelector('[data-view-name="feed-commentary"]') ||
-      post.querySelector('.update-components-text');
-
-    if (!postContent) {
-      return;
-    }
-
-    // Only add button if post has significant text content
-    const text = postContent.textContent?.trim();
-    if (text && text.length > 50) {
-      addSummarizeButton(post, targetContainer, text, referenceNode);
-    }
+// Batch post processing into at most one run per animation frame, so bursts
+// of DOM mutations don't trigger hundreds of full-document scans.
+function scheduleProcessPosts() {
+  if (processScheduled) return;
+  processScheduled = true;
+  requestAnimationFrame(() => {
+    processScheduled = false;
+    processPosts();
   });
 }
 
-// Add the summarize button to a post
-function addSummarizeButton(post, container, text, referenceNode = null) {
-  // Check if button already exists (double check)
-  if (container.querySelector('.summarize-btn')) return;
+// querySelector over a list of selectors, in order. Unsupported selectors
+// (e.g. :has in an old browser) are skipped instead of throwing.
+function queryFirst(root, selectors) {
+  for (const selector of selectors) {
+    try {
+      const el = root.querySelector(selector);
+      if (el) return el;
+    } catch (err) {
+      // Invalid selector in this browser; try the next one.
+    }
+  }
+  return null;
+}
 
+function findPostTextElement(post) {
+  return queryFirst(post, POST_TEXT_SELECTORS);
+}
+
+// Post text without button labels ("…more") and screen-reader-only
+// prefixes (e.g. the "hashtag" before #tags).
+function readPostText(textEl) {
+  const clone = textEl.cloneNode(true);
+  clone.querySelectorAll('button, .visually-hidden').forEach((el) => el.remove());
+  return clone.textContent
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n\s*\n+/g, '\n\n')
+    .trim();
+}
+
+function findButtonPlacement(post) {
+  const optionsBtn = queryFirst(post, OPTIONS_BUTTON_SELECTORS);
+  if (optionsBtn && optionsBtn.parentElement) {
+    optionsBtn.parentElement.classList.add('feedbite-actions-container');
+    return { container: optionsBtn.parentElement, referenceNode: optionsBtn };
+  }
+
+  const actorImage =
+    post.querySelector('[data-view-name="feed-header-actor-image"]') ||
+    post.querySelector('[data-view-name="feed-actor-image"]');
+  const container =
+    queryFirst(post, ACTOR_FALLBACK_SELECTORS) ||
+    (actorImage && actorImage.parentElement && actorImage.parentElement.parentElement);
+
+  return container ? { container, referenceNode: null } : null;
+}
+
+function processPosts() {
+  document.querySelectorAll(POST_SELECTOR).forEach((post) => {
+    if (post.dataset.feedbite) return;
+
+    // Post text or header may not have rendered yet: leave the post
+    // unmarked so a later scan retries it.
+    const textEl = findPostTextElement(post);
+    if (!textEl) return;
+
+    if (readPostText(textEl).length <= MIN_POST_CHARS) {
+      post.dataset.feedbite = 'skipped';
+      return;
+    }
+
+    const placement = findButtonPlacement(post);
+    if (!placement) return;
+    if (placement.container.querySelector('.summarize-btn')) {
+      post.dataset.feedbite = 'ready';
+      return;
+    }
+
+    addSummarizeButton(post, placement);
+    post.dataset.feedbite = 'ready';
+  });
+}
+
+function addSummarizeButton(post, { container, referenceNode }) {
   const button = document.createElement('button');
+  button.type = 'button';
   button.className = 'summarize-btn';
+  button.title = 'Summarize this post with Feedbite';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-expanded', 'false');
   button.innerHTML = `
-    <svg class="summarize-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg class="summarize-btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
       <polyline points="14 2 14 8 20 8"></polyline>
       <line x1="16" x2="8" y1="13" y2="13"></line>
@@ -160,23 +201,19 @@ function addSummarizeButton(post, container, text, referenceNode = null) {
     Summarize
   `;
 
-  // Insert before reference node (options button) or append
   if (referenceNode) {
     container.insertBefore(button, referenceNode);
 
-    // Runtime alignment correction
-    // We wait for render, then measure the difference in vertical center between our button and the reference button
-    // and apply a transform to fix it. This handles all layout types (flex, block, grid).
+    // Runtime alignment correction: once rendered, measure the vertical
+    // center difference against the "..." button and nudge ours to match.
+    // This handles all layout types (flex, block, grid).
     requestAnimationFrame(() => {
       const btnRect = button.getBoundingClientRect();
       const refRect = referenceNode.getBoundingClientRect();
 
       if (btnRect.height && refRect.height) {
-        const btnCenter = btnRect.top + (btnRect.height / 2);
-        const refCenter = refRect.top + (refRect.height / 2);
-        const diff = refCenter - btnCenter;
-
-        if (Math.abs(diff) > 1) { // Only adjust if difference is noticeable
+        const diff = (refRect.top + refRect.height / 2) - (btnRect.top + btnRect.height / 2);
+        if (Math.abs(diff) > 1) {
           button.style.transform = `translateY(${diff}px)`;
         }
       }
@@ -185,359 +222,252 @@ function addSummarizeButton(post, container, text, referenceNode = null) {
     container.appendChild(button);
   }
 
-  button.addEventListener('click', async (e) => {
+  button.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    // Close any other open modal
-    if (activeModal && activeModal.parentNode !== container) {
-      closeModal(activeModal);
-    }
-
-    // Check if panel exists
-    const existingPanel = container._feedbitePanel;
-    if (existingPanel && document.body.contains(existingPanel)) {
-      togglePanel(existingPanel);
-      return;
-    }
-
-    const panel = createSummaryPanel(container, post, button);
-    container._feedbitePanel = panel;
-    activeModal = panel;
-    showLoadingState(panel);
-
-    try {
-      const settings = await getSettings();
-      const provider = settings.provider || 'groq';
-      const apiKey = settings[`${provider}ApiKey`];
-
-      // Fallback for Groq default key if not set
-      const finalApiKey = (provider === 'groq' && !apiKey) ? DEFAULT_API_KEY : apiKey;
-
-      if (!finalApiKey) {
-        showError(panel, `Please set your ${provider.toUpperCase()} API Key in the extension settings.`);
-        return;
-      }
-
-      const summary = await summarizePost(text, provider, finalApiKey, settings.customModel);
-      showSummary(panel, summary);
-    } catch (error) {
-      console.error('Error summarizing post:', error);
-      showError(panel, error.message || "Failed to summarize post.");
+    const wasOpenHere = activePanel && activePanel._button === button;
+    closePanel();
+    if (!wasOpenHere) {
+      openPanel(post, button);
     }
   });
 }
 
 function getSettings() {
   return new Promise((resolve) => {
-    chrome.storage.local.get(['provider', 'groqApiKey', 'openaiApiKey', 'geminiApiKey', 'customModel'], (result) => {
-      resolve(result);
-    });
+    chrome.storage.local.get(null, (result) => resolve(result || {}));
   });
 }
 
-async function summarizePost(text, provider, apiKey, customModel) {
-  switch (provider) {
-    case 'openai':
-      return summarizeWithOpenAI(text, apiKey, customModel);
-    case 'gemini':
-      return summarizeWithGemini(text, apiKey, customModel);
-    case 'groq':
-    default:
-      return summarizeWithGroq(text, apiKey, customModel);
-  }
-}
+// Expand a collapsed long post, then read its full text.
+async function getFullPostText(post) {
+  let textEl = findPostTextElement(post);
+  if (!textEl) return '';
 
-async function summarizeWithGroq(text, apiKey, customModel) {
-  const model = customModel || PROVIDER_CONFIG.groq.defaultModel;
-
-  const response = await fetch(PROVIDER_CONFIG.groq.url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: model,
-      messages: [
-        {
-          role: "system",
-          content: "You are a helpful assistant that summarizes LinkedIn posts. You MUST output valid JSON. The JSON object must have exactly two keys: 'tldr' (a string with a one-sentence summary) and 'details' (a string with a concise paragraph of key points)."
-        },
-        {
-          role: "user",
-          content: `Summarize this LinkedIn post:\n\n${text}`
-        }
-      ],
-      response_format: { type: "json_object" }
-    })
-  });
-
-  return handleApiResponse(response);
-}
-
-async function summarizeWithOpenAI(text, apiKey, customModel) {
-  const model = customModel || PROVIDER_CONFIG.openai.defaultModel;
-
-  const response = await fetch(PROVIDER_CONFIG.openai.url, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      model: model,
-      messages: [
-        {
-          role: "system",
-          content: "You are a helpful assistant that summarizes LinkedIn posts. You MUST output valid JSON. The JSON object must have exactly two keys: 'tldr' (a string with a one-sentence summary) and 'details' (a string with a concise paragraph of key points)."
-        },
-        {
-          role: "user",
-          content: `Summarize this LinkedIn post:\n\n${text}`
-        }
-      ],
-      response_format: { type: "json_object" }
-    })
-  });
-
-  return handleApiResponse(response);
-}
-
-async function summarizeWithGemini(text, apiKey, customModel) {
-  const model = customModel || PROVIDER_CONFIG.gemini.defaultModel;
-  const url = `${PROVIDER_CONFIG.gemini.url}${encodeURIComponent(model)}:generateContent`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      // Send the key in a header, not the URL, so it doesn't end up in logs
-      'x-goog-api-key': apiKey
-    },
-    body: JSON.stringify({
-      contents: [{
-        parts: [{
-          text: `Summarize this LinkedIn post. Return valid JSON with two keys: 'tldr' (one sentence) and 'details' (concise paragraph). Post content: ${text}`
-        }]
-      }],
-      generationConfig: {
-        responseMimeType: "application/json"
-      }
-    })
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `API Error: ${response.status}`);
+  const seeMore = queryFirst(post, SEE_MORE_SELECTORS) || textEl.querySelector('button[aria-expanded="false"]');
+  if (seeMore) {
+    seeMore.click();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    textEl = findPostTextElement(post) || textEl;
   }
 
-  const data = await response.json();
-  const content = data.candidates[0].content.parts[0].text;
+  return readPostText(textEl);
+}
+
+function hashText(text) {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) {
+    hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function getCachedSummary(key, produce) {
+  if (summaryCache.has(key)) return summaryCache.get(key);
+
+  const promise = produce().catch((err) => {
+    // Never cache failures: the next click should retry.
+    summaryCache.delete(key);
+    throw err;
+  });
+
+  summaryCache.set(key, promise);
+  if (summaryCache.size > MAX_CACHE_ENTRIES) {
+    summaryCache.delete(summaryCache.keys().next().value);
+  }
+  return promise;
+}
+
+async function openPanel(post, button) {
+  const panel = createSummaryPanel(button);
+  activePanel = panel;
+  showLoadingState(panel);
 
   try {
-    return JSON.parse(content);
-  } catch (e) {
-    return {
-      tldr: "Summary available below",
-      details: content
-    };
+    const settings = await getSettings();
+    const provider = PROVIDERS[settings.provider] ? settings.provider : 'groq';
+    const config = PROVIDERS[provider];
+    const apiKey = settings[`${provider}ApiKey`];
+
+    if (!apiKey) {
+      showError(
+        panel,
+        `Add your ${config.name} API key first: click the Feedbite icon in the Chrome toolbar (under the puzzle-piece menu if it isn't pinned).`
+      );
+      return;
+    }
+
+    // customModel is the pre-1.2 single-model setting, kept as a fallback
+    // until the popup migrates it to a per-provider key.
+    const model = settings[`${provider}Model`] || settings.customModel || config.defaultModel;
+
+    const text = await getFullPostText(post);
+    if (!text) {
+      throw new Error("Couldn't find this post's text. Scroll a little and try again.");
+    }
+
+    const key = `${provider}|${model}|${hashText(text)}`;
+    const summary = await getCachedSummary(key, () => summarize(text, { provider, apiKey, model }));
+
+    if (panel.isConnected && activePanel === panel) {
+      showSummary(panel, summary);
+    }
+  } catch (error) {
+    console.error('Feedbite: error summarizing post:', error);
+    if (panel.isConnected && activePanel === panel) {
+      // A rejected key needs a settings change, so retrying can't help.
+      const retry = error && error.kind === 'auth'
+        ? null
+        : () => {
+          closePanel(panel);
+          openPanel(post, button);
+        };
+      showError(panel, (error && error.message) || 'Failed to summarize post.', retry);
+    }
   }
 }
 
-async function handleApiResponse(response) {
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `API Error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  const content = data.choices[0].message.content;
-
-  try {
-    return JSON.parse(content);
-  } catch (e) {
-    return {
-      tldr: "Summary available below",
-      details: content
-    };
-  }
-}
-
-// Create a summary panel for a post
-// Create a summary panel for a post
-function createSummaryPanel(container, post, button) {
+function createSummaryPanel(button) {
   const panel = document.createElement('div');
   panel.className = 'summary-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Feedbite post summary');
+  panel._button = button;
+  button.setAttribute('aria-expanded', 'true');
 
-  // Append to body
   document.body.appendChild(panel);
 
-  // Positioning logic using requestAnimationFrame for smooth tracking
-  // This handles window scroll, sub-container scroll, resizing, and layout shifts perfectly
-  const updatePositionLoop = () => {
-    // Stop if panel is removed or hidden
-    if (!panel.parentElement || panel.classList.contains('hide')) {
+  // Track the button with fixed positioning on every frame. This handles
+  // window scroll, inner-container scroll, resizing and layout shifts.
+  const updatePosition = () => {
+    if (!panel.isConnected) return;
+
+    // The post was removed (e.g. LinkedIn re-rendered the feed)
+    if (!button.isConnected) {
+      closePanel(panel);
       return;
     }
 
     const btnRect = button.getBoundingClientRect();
+    const width = Math.min(360, window.innerWidth - PANEL_MARGIN * 2);
+    const top = btnRect.bottom + PANEL_GAP;
+    const left = Math.max(PANEL_MARGIN, btnRect.right - width);
 
-    // If button is off-screen or hidden, we might want to close or hide, 
-    // but for now let's just keep tracking.
-    // If button is removed from DOM:
-    if (btnRect.width === 0 && btnRect.height === 0) {
-      return;
-    }
-
-    // Use Fixed positioning for rock-solid tracking
     panel.style.position = 'fixed';
-    panel.style.top = `${btnRect.bottom + 8}px`; // 8px gap
     panel.style.zIndex = '10000';
-
-    // Width
-    const width = Math.min(360, window.innerWidth - 32);
-    panel.style.width = `${width}px`;
-
-    // Align right edge of panel with right edge of button
-    let left = btnRect.right - width;
-
-    // Boundary check
-    if (left < 16) left = 16;
-
+    panel.style.top = `${top}px`;
     panel.style.left = `${left}px`;
+    panel.style.width = `${width}px`;
+    panel.style.maxHeight = `${Math.max(160, window.innerHeight - top - PANEL_MARGIN)}px`;
 
-    // Optional: Hide if button scrolls far off screen to prevent weird floating
-    if (btnRect.bottom < 0 || btnRect.top > window.innerHeight) {
+    // Hide while the button is scrolled out of view, so the panel doesn't
+    // float detached from its post; it reappears when scrolled back.
+    const offScreen = btnRect.bottom < 0 || btnRect.top > window.innerHeight;
+    if (offScreen) {
       panel.style.opacity = '0';
       panel.style.pointerEvents = 'none';
-    } else {
-      // Only restore if we are in 'show' state
-      if (panel.classList.contains('show')) {
-        panel.style.opacity = '1';
-        panel.style.pointerEvents = 'auto';
-      }
+    } else if (panel.classList.contains('show')) {
+      panel.style.opacity = '';
+      panel.style.pointerEvents = '';
     }
 
-    panel._animationFrameId = requestAnimationFrame(updatePositionLoop);
+    panel._frame = requestAnimationFrame(updatePosition);
   };
 
-  // Start loop
-  updatePositionLoop();
-
-  // Trigger animation
-  requestAnimationFrame(() => {
-    panel.classList.add('show');
-  });
+  updatePosition();
+  requestAnimationFrame(() => panel.classList.add('show'));
 
   return panel;
 }
 
-function togglePanel(panel) {
-  if (panel.classList.contains('show')) {
-    closeModal(panel);
-  } else {
-    // Cancel any pending close
-    if (panel._closeTimeout) {
-      clearTimeout(panel._closeTimeout);
-      panel._closeTimeout = null;
-    }
-    panel.classList.remove('hide');
-    panel.classList.add('show');
-    activeModal = panel;
-  }
-}
+function closePanel(panel = activePanel) {
+  if (!panel) return;
+  if (activePanel === panel) activePanel = null;
 
-function closeModal(panel) {
+  if (panel._frame) cancelAnimationFrame(panel._frame);
+  if (panel._button) panel._button.setAttribute('aria-expanded', 'false');
+
   panel.classList.remove('show');
   panel.classList.add('hide');
+  setTimeout(() => panel.remove(), 300);
+}
 
-  // Remove event listeners
-  if (panel._animationFrameId) {
-    cancelAnimationFrame(panel._animationFrameId);
-    panel._animationFrameId = null;
-  }
+function renderPanel(panel, { titleHtml, titleClass = '', bodyHtml }) {
+  panel.innerHTML = `
+    <div class="summary-header">
+      <div class="summary-title ${titleClass}">${titleHtml}</div>
+      <button type="button" class="close-btn" title="Close" aria-label="Close summary">×</button>
+    </div>
+    <div class="summary-content" aria-live="polite">${bodyHtml}</div>
+  `;
 
-  // Clear any existing timeout
-  if (panel._closeTimeout) clearTimeout(panel._closeTimeout);
-
-  // Remove from DOM after animation
-  panel._closeTimeout = setTimeout(() => {
-    if (panel.parentNode) {
-      panel.parentNode.removeChild(panel);
-    }
-    if (activeModal === panel) {
-      activeModal = null;
-    }
-    panel._closeTimeout = null;
-  }, 300);
+  panel.querySelector('.close-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    closePanel(panel);
+  });
 }
 
 function showLoadingState(panel) {
-  panel.innerHTML = `
-    <div class="summary-header">
-      <div class="summary-title">
-        <div class="spinner"></div>
-        Generating Summary...
-      </div>
-      <button class="close-btn" title="Close">×</button>
-    </div>
-    <div class="summary-content">
-      <p class="summary-text">Analyzing post content with AI...</p>
-    </div>
-  `;
-
-  setupCloseButton(panel);
+  renderPanel(panel, {
+    titleHtml: '<div class="spinner" aria-hidden="true"></div> Generating Summary...',
+    bodyHtml: '<p class="summary-text">Analyzing post content with AI...</p>'
+  });
 }
 
+// All dynamic text below is inserted with textContent, never as HTML: model
+// output is derived from untrusted post text.
 function showSummary(panel, summary) {
-  panel.innerHTML = `
-    <div class="summary-header">
-      <div class="summary-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" x2="8" y1="13" y2="13"></line>
-          <line x1="16" x2="8" y1="17" y2="17"></line>
-          <line x1="10" x2="8" y1="9" y2="9"></line>
-        </svg>
-        Post Summary
+  renderPanel(panel, {
+    titleHtml: `
+      <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" x2="8" y1="13" y2="13"></line>
+        <line x1="16" x2="8" y1="17" y2="17"></line>
+        <line x1="10" x2="8" y1="9" y2="9"></line>
+      </svg>
+      Post Summary`,
+    bodyHtml: `
+      <div class="feedbite-tldr-section">
+        <div class="tldr-badge">TL;DR</div>
+        <p class="summary-text feedbite-tldr"></p>
+        <hr class="feedbite-divider">
       </div>
-      <button class="close-btn" title="Close">×</button>
-    </div>
-    <div class="summary-content">
-      <div class="tldr-badge">TL;DR</div>
-      <p class="summary-text feedbite-tldr" style="font-weight: 600; margin-bottom: 12px; color: #1a1a1a;"></p>
-      <hr style="border: 0; border-top: 1px solid #eee; margin: 12px 0;">
-      <p class="summary-text feedbite-details" style="color: #4a4a4a;"></p>
-    </div>
-  `;
+      <p class="summary-text feedbite-details"></p>`
+  });
 
-  // Model output is derived from untrusted post text: always insert it as
-  // plain text, never as HTML, to prevent script injection on linkedin.com.
-  panel.querySelector('.feedbite-tldr').textContent = toDisplayText(summary?.tldr);
-  panel.querySelector('.feedbite-details').textContent = toDisplayText(summary?.details);
+  const tldr = toDisplayText(summary && summary.tldr);
+  const details = toDisplayText(summary && summary.details);
 
-  setupCloseButton(panel);
+  if (tldr) {
+    panel.querySelector('.feedbite-tldr').textContent = tldr;
+  } else {
+    panel.querySelector('.feedbite-tldr-section').remove();
+  }
+  panel.querySelector('.feedbite-details').textContent = details;
 }
 
-function showError(panel, message) {
-  panel.innerHTML = `
-    <div class="summary-header">
-      <div class="summary-title" style="color: #d32f2f;">
-        Error
-      </div>
-      <button class="close-btn" title="Close">×</button>
-    </div>
-    <div class="summary-content">
-      <p class="summary-text feedbite-error"></p>
-    </div>
-  `;
+function showError(panel, message, onRetry) {
+  renderPanel(panel, {
+    titleHtml: 'Error',
+    titleClass: 'feedbite-error-title',
+    bodyHtml: '<p class="summary-text feedbite-error"></p>'
+  });
 
-  // Error messages can come from API responses: insert as plain text.
   panel.querySelector('.feedbite-error').textContent = toDisplayText(message);
 
-  setupCloseButton(panel);
+  if (onRetry) {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'feedbite-retry-btn';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onRetry();
+    });
+    panel.querySelector('.summary-content').appendChild(retry);
+  }
 }
 
 // Coerce model/API output into a plain string for display.
@@ -549,15 +479,5 @@ function toDisplayText(value) {
     return JSON.stringify(value);
   } catch (e) {
     return String(value);
-  }
-}
-
-function setupCloseButton(panel) {
-  const closeBtn = panel.querySelector('.close-btn');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      closeModal(panel);
-    });
   }
 }

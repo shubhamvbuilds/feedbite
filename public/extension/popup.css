@@ -1,7 +1,7 @@
 body {
   width: 320px;
   padding: 20px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   margin: 0;
   background-color: #f8f9fa;
   color: #1a1a1a;
@@ -154,6 +154,7 @@ button:active {
 
 #status {
   font-size: 13px;
+  line-height: 1.4;
   text-align: center;
   min-height: 20px;
   font-weight: 500;
@@ -161,6 +162,25 @@ button:active {
 
 .success {
   color: #057642;
+}
+
+.warning {
+  color: #915907;
+}
+
+.pending {
+  color: #666;
+}
+
+button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+  transform: none;
+  box-shadow: none;
+}
+
+.icon-btn[hidden] {
+  display: none;
 }
 
 .error {
