@@ -12,7 +12,7 @@ const PROVIDER_CONFIG = {
   },
   gemini: {
     url: 'https://generativelanguage.googleapis.com/v1beta/models/',
-    defaultModel: 'gemini-1.5-flash'
+    defaultModel: 'gemini-2.5-flash'
   }
 };
 
@@ -22,45 +22,54 @@ const DEFAULT_API_KEY = '';
 let isProcessing = false;
 let activeModal = null;
 
-// Wait for the page to fully load
-window.addEventListener('load', () => {
+let isInitialized = false;
+let processScheduled = false;
+
+// Content scripts run at document_idle, which can be after the load event has
+// already fired, so initialize immediately in that case.
+if (document.readyState === 'complete') {
   initSummarizer();
-});
+} else {
+  window.addEventListener('load', initSummarizer, { once: true });
+}
 
 // Listen for settings updates
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "settingsUpdated") {
-    console.log("Settings updated, reloading configuration...");
-    // We don't need to do anything specific as we fetch settings on every click
+    // Nothing to do: settings are read fresh on every click
   }
 });
 
-// Also run on navigation (LinkedIn is a SPA)
-let lastUrl = location.href;
-new MutationObserver(() => {
-  if (location.href !== lastUrl) {
-    lastUrl = location.href;
-    console.log('LinkedIn page navigation detected');
-    setTimeout(initSummarizer, 1000); // Wait for content to load
-  }
-}).observe(document, { subtree: true, childList: true });
+// Batch post processing into at most one run per animation frame, so bursts
+// of DOM mutations don't trigger hundreds of full-document scans.
+function scheduleProcessPosts() {
+  if (processScheduled) return;
+  processScheduled = true;
+  requestAnimationFrame(() => {
+    processScheduled = false;
+    processPosts();
+  });
+}
 
-// Initialize the summarizer
+// Initialize the summarizer exactly once. LinkedIn is a SPA, but a single
+// body-wide observer already sees the new posts rendered after navigation,
+// so there is no need to re-initialize (which previously leaked observers,
+// intervals and scroll listeners on every route change).
 function initSummarizer() {
-  console.log('Initializing LinkedIn Summarizer');
+  if (isInitialized) return;
+  isInitialized = true;
 
-  // Find all posts in the feed
   const observer = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
       if (mutation.addedNodes.length) {
-        processPosts();
+        scheduleProcessPosts();
+        return;
       }
     }
   });
 
   // Observe the entire body for changes as LinkedIn is very dynamic
-  const observerTarget = document.body;
-  observer.observe(observerTarget, { childList: true, subtree: true });
+  observer.observe(document.body, { childList: true, subtree: true });
 
   // Initial process
   processPosts();
@@ -297,12 +306,14 @@ async function summarizeWithOpenAI(text, apiKey, customModel) {
 
 async function summarizeWithGemini(text, apiKey, customModel) {
   const model = customModel || PROVIDER_CONFIG.gemini.defaultModel;
-  const url = `${PROVIDER_CONFIG.gemini.url}${model}:generateContent?key=${apiKey}`;
+  const url = `${PROVIDER_CONFIG.gemini.url}${encodeURIComponent(model)}:generateContent`;
 
   const response = await fetch(url, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      // Send the key in a header, not the URL, so it doesn't end up in logs
+      'x-goog-api-key': apiKey
     },
     body: JSON.stringify({
       contents: [{
@@ -496,11 +507,16 @@ function showSummary(panel, summary) {
     </div>
     <div class="summary-content">
       <div class="tldr-badge">TL;DR</div>
-      <p class="summary-text" style="font-weight: 600; margin-bottom: 12px; color: #1a1a1a;">${summary.tldr}</p>
+      <p class="summary-text feedbite-tldr" style="font-weight: 600; margin-bottom: 12px; color: #1a1a1a;"></p>
       <hr style="border: 0; border-top: 1px solid #eee; margin: 12px 0;">
-      <p class="summary-text" style="color: #4a4a4a;">${summary.details}</p>
+      <p class="summary-text feedbite-details" style="color: #4a4a4a;"></p>
     </div>
   `;
+
+  // Model output is derived from untrusted post text: always insert it as
+  // plain text, never as HTML, to prevent script injection on linkedin.com.
+  panel.querySelector('.feedbite-tldr').textContent = toDisplayText(summary?.tldr);
+  panel.querySelector('.feedbite-details').textContent = toDisplayText(summary?.details);
 
   setupCloseButton(panel);
 }
@@ -514,11 +530,26 @@ function showError(panel, message) {
       <button class="close-btn" title="Close">×</button>
     </div>
     <div class="summary-content">
-      <p class="summary-text">${message}</p>
+      <p class="summary-text feedbite-error"></p>
     </div>
   `;
 
+  // Error messages can come from API responses: insert as plain text.
+  panel.querySelector('.feedbite-error').textContent = toDisplayText(message);
+
   setupCloseButton(panel);
+}
+
+// Coerce model/API output into a plain string for display.
+function toDisplayText(value) {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.map(toDisplayText).join('\n');
+  try {
+    return JSON.stringify(value);
+  } catch (e) {
+    return String(value);
+  }
 }
 
 function setupCloseButton(panel) {

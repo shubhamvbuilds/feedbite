@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
       placeholder: 'AIza...',
       helpUrl: 'https://aistudio.google.com/app/apikey',
       helpText: 'aistudio.google.com',
-      defaultModel: 'gemini-1.5-flash'
+      defaultModel: 'gemini-2.5-flash'
     }
   };
 

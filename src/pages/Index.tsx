@@ -10,7 +10,6 @@ import {
   ChromeIcon,
   CheckCircleIcon,
   SparklesIcon,
-  ClockIcon,
   PlayCircleIcon,
 } from "lucide-react";
 import ExtensionDemo from "@/components/ExtensionDemo";
@@ -274,42 +273,18 @@ const Index = () => {
                 className="absolute bottom-8 -right-4 lg:-right-8 bg-white p-4 rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-gray-100 flex items-center gap-3 z-20"
               >
                 <div className="bg-gradient-to-br from-green-400 to-emerald-500 p-2.5 rounded-xl shadow-lg shadow-green-500/20">
-                  <ClockIcon className="w-5 h-5 text-white" />
+                  <ZapIcon className="w-5 h-5 text-white" />
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 font-medium">
-                    Avg. Time Saved
+                    Works with
                   </p>
-                  <p className="text-xl font-bold text-gray-900">
-                    2.5 hrs
-                    <span className="text-sm font-medium text-gray-500">
-                      /week
-                    </span>
+                  <p className="text-base font-bold text-gray-900">
+                    Groq, OpenAI &amp; Gemini
                   </p>
                 </div>
               </motion.div>
             </motion.div>
-          </div>
-        </section>
-
-        {/* Trusted By */}
-        <section className="py-10 border-y border-gray-100 bg-gray-50/50 mb-24">
-          <div className="max-w-7xl mx-auto px-6 text-center">
-            <p className="text-sm font-medium text-gray-500 mb-8 uppercase tracking-wider">
-              Trusted by professionals at
-            </p>
-            <div className="flex flex-wrap justify-center items-center gap-12 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
-              {["Google", "Microsoft", "Spotify", "Amazon", "Netflix"].map(
-                (company) => (
-                  <span
-                    key={company}
-                    className="text-xl font-bold text-gray-400 hover:text-gray-900 cursor-default"
-                  >
-                    {company}
-                  </span>
-                )
-              )}
-            </div>
           </div>
         </section>
 
@@ -335,7 +310,7 @@ const Index = () => {
             <FeatureCard
               icon={<ShieldCheckIcon className="w-6 h-6 text-green-500" />}
               title="Privacy First"
-              description="Your data stays yours. We process content locally or via secure APIs. No data harvesting."
+              description="No Feedbite servers and no tracking. Your API key stays in your browser, and post text goes only to the AI provider you choose."
               color="bg-green-50"
             />
           </div>
