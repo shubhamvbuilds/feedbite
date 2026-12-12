@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
-
 .summarize-btn {
   display: inline-flex;
   align-items: center;
@@ -47,8 +45,10 @@
   transform: translateY(-10px);
   transition: all 0.3s ease;
   z-index: 1000;
-  font-family: 'Poppins', sans-serif;
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   text-align: left;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .summary-panel.show {
@@ -100,6 +100,48 @@
   color: #4a4a4a;
   line-height: 1.6;
   margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.feedbite-tldr {
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #1a1a1a;
+}
+
+.feedbite-divider {
+  border: 0;
+  border-top: 1px solid #eee;
+  margin: 12px 0;
+}
+
+.feedbite-error-title {
+  color: #d32f2f;
+}
+
+.feedbite-retry-btn {
+  margin-top: 12px;
+  padding: 6px 16px;
+  border: 1px solid #0a66c2;
+  border-radius: 16px;
+  background: transparent;
+  color: #0a66c2;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feedbite-retry-btn:hover {
+  background-color: rgba(10, 102, 194, 0.08);
+}
+
+.summarize-btn:focus-visible,
+.close-btn:focus-visible,
+.feedbite-retry-btn:focus-visible {
+  outline: 2px solid #0a66c2;
+  outline-offset: 2px;
 }
 
 .close-btn {

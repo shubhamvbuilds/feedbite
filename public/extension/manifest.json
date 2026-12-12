@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Feedbite",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Summarize LinkedIn posts with a single click",
 
   "action": {
@@ -19,12 +19,12 @@
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["activeTab", "storage"],
+  "permissions": ["storage"],
   "host_permissions": ["https://*.linkedin.com/*"],
   "content_scripts": [
     {
       "matches": ["https://*.linkedin.com/*"],
-      "js": ["content.js"],
+      "js": ["providers.js", "content.js"],
       "css": ["styles.css"]
     }
   ]
