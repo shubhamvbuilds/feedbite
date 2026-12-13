@@ -8,8 +8,10 @@
       name: 'Groq',
       chatUrl: 'https://api.groq.com/openai/v1/chat/completions',
       modelsUrl: 'https://api.groq.com/openai/v1/models',
-      defaultModel: 'llama-3.3-70b-versatile',
-      suggestedModels: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+      // llama-3.3-70b-versatile was retired on 2026-08-16; Groq names
+      // gpt-oss-120b as its replacement.
+      defaultModel: 'openai/gpt-oss-120b',
+      suggestedModels: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.6-27b'],
       keyPlaceholder: 'gsk_...',
       keyHelpUrl: 'https://console.groq.com/keys',
       keyHelpText: 'console.groq.com'
@@ -335,6 +337,16 @@
     return { allModels, chatModels };
   }
 
+  // Choose a replacement when a model is no longer served: the first
+  // suggested model the account still has, else its first chat model.
+  // Returns '' when there is nothing else to try.
+  function pickFallbackModel(provider, chatModels, failedModel) {
+    const config = PROVIDERS[provider];
+    const available = (chatModels || []).filter((id) => id && id !== failedModel);
+    if (!config || !available.length) return '';
+    return config.suggestedModels.find((id) => available.includes(id)) || available[0];
+  }
+
   globalThis.FeedbiteProviders = {
     PROVIDERS,
     SUMMARY_STYLES,
@@ -343,6 +355,7 @@
     ProviderError,
     buildSystemPrompt,
     parseSummary,
+    pickFallbackModel,
     summarize,
     verifyApiKey
   };
