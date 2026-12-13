@@ -135,6 +135,19 @@ test('verifyApiKey filters out non-chat models', async () => {
   assert.deepEqual(plain(chatModels), ['gpt-4o']);
 });
 
+test('verifyApiKey keeps only Groq chat models', async () => {
+  const { verifyApiKey } = loadProviders(async () =>
+    jsonResponse({ data: [
+      { id: 'openai/gpt-oss-120b' }, { id: 'openai/gpt-oss-20b' }, { id: 'qwen/qwen3.8-27b' },
+      { id: 'whisper-large-v3' }, { id: 'canopylabs/orpheus-v1-english' },
+      { id: 'meta-llama/llama-prompt-guard-2-22m' }, { id: 'openai/gpt-oss-safeguard-20b' }
+    ] })
+  );
+
+  const { chatModels } = await verifyApiKey('groq', 'gsk-test');
+  assert.deepEqual(plain(chatModels), ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
+});
+
 test('pickFallbackModel prefers suggested models the account still has', () => {
   const { pickFallbackModel } = loadProviders();
 

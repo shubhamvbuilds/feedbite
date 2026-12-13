@@ -8,10 +8,11 @@
       name: 'Groq',
       chatUrl: 'https://api.groq.com/openai/v1/chat/completions',
       modelsUrl: 'https://api.groq.com/openai/v1/models',
-      // llama-3.3-70b-versatile was retired on 2026-08-16; Groq names
-      // gpt-oss-120b as its replacement.
+      // llama-3.3-70b-versatile left the free and Developer tiers on
+      // 2026-08-16 (Enterprise only now). GPT-OSS 120B/20B are Groq's
+      // production chat models for everyone else.
       defaultModel: 'openai/gpt-oss-120b',
-      suggestedModels: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.6-27b'],
+      suggestedModels: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
       keyPlaceholder: 'gsk_...',
       keyHelpUrl: 'https://console.groq.com/keys',
       keyHelpText: 'console.groq.com'
@@ -328,7 +329,7 @@
     }
 
     const allModels = (Array.isArray(data && data.data) ? data.data : []).map((m) => m.id).filter(Boolean);
-    const excluded = /whisper|tts|guard|embedding|audio|realtime|transcribe|image|dall-e|moderation|search|codex|computer-use/i;
+    const excluded = /whisper|tts|orpheus|guard|embedding|audio|realtime|transcribe|image|dall-e|moderation|search|codex|computer-use/i;
     const chatModels = allModels.filter((id) =>
       provider === 'openai'
         ? /^(gpt-|o\d|chatgpt)/.test(id) && !excluded.test(id)
