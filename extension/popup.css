@@ -1,10 +1,50 @@
+/* Feedbite popup: same tokens as the website and the summary panel */
+:root {
+  --fb-paper: #f7f4ee;
+  --fb-sheet: #fdfbf7;
+  --fb-raised: #efe9df;
+  --fb-ink: #1f1b16;
+  --fb-ink-2: #5e554a;
+  --fb-ink-3: #77706a;
+  --fb-line: rgba(31, 27, 22, 0.12);
+  --fb-pencil: #c8372d;
+  --fb-pencil-ink: #a72d24;
+  --fb-good: #2f7d4f;
+  --fb-warn: #8a5a12;
+  --fb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fb-paper: #161513;
+    --fb-sheet: #1c1a18;
+    --fb-raised: #262421;
+    --fb-ink: #efe9de;
+    --fb-ink-2: #b3aca0;
+    --fb-ink-3: #8f887e;
+    --fb-line: rgba(239, 233, 222, 0.12);
+    --fb-pencil: #e0645a;
+    --fb-pencil-ink: #ec8c84;
+    --fb-good: #6cc391;
+    --fb-warn: #d9a44a;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   width: 320px;
-  padding: 20px;
-  font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   margin: 0;
-  background-color: #f8f9fa;
-  color: #1a1a1a;
+  padding: 16px;
+  background: var(--fb-paper);
+  color: var(--fb-ink);
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
 }
 
 .container {
@@ -17,36 +57,42 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  height: 32px;
+  margin: -4px 0 4px;
 }
 
 .logo {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-size: 15px;
   font-weight: 600;
-  font-size: 18px;
-  color: #0a66c2;
 }
 
 .version {
+  color: var(--fb-ink-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: #666;
-  background: #eef3f8;
-  padding: 2px 6px;
-  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 label {
+  color: var(--fb-ink);
   font-size: 13px;
   font-weight: 500;
-  color: #4a4a4a;
+}
+
+.optional {
+  margin-left: 4px;
+  color: var(--fb-ink-3);
+  font-weight: 400;
 }
 
 .select-wrapper {
@@ -56,21 +102,40 @@ label {
 select,
 input {
   width: 100%;
-  padding: 10px;
-  border: 1px solid #e0e0e0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--fb-line);
   border-radius: 8px;
+  background: var(--fb-sheet);
+  color: var(--fb-ink);
+  font: inherit;
   font-size: 14px;
-  background: white;
-  box-sizing: border-box;
-  transition: border-color 0.2s;
-  font-family: inherit;
+  transition: border-color 150ms var(--fb-ease);
 }
 
-select:focus,
-input:focus {
-  outline: none;
-  border-color: #0a66c2;
-  box-shadow: 0 0 0 2px rgba(10, 102, 194, 0.1);
+select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2377706a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right 8px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+input::placeholder {
+  color: var(--fb-ink-3);
+}
+
+select:hover,
+input:hover {
+  border-color: color-mix(in srgb, var(--fb-ink) 22%, transparent);
+}
+
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--fb-pencil);
+  outline-offset: -1px;
+  border-color: transparent;
 }
 
 .input-with-button {
@@ -80,45 +145,18 @@ input:focus {
 }
 
 .input-with-button input {
-  padding-right: 36px;
-}
-
-.icon-btn {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: transparent;
-  color: #666;
-  padding: 4px;
-  margin: 0;
-  border-radius: 4px;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-btn:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: #cc1016;
-  box-shadow: none;
-  transform: translateY(-50%);
-}
-
-.icon-btn:active {
-  transform: translateY(-50%);
+  padding-right: 40px;
 }
 
 .help-text {
   margin: 0;
-  font-size: 11px;
-  color: #666;
+  color: var(--fb-ink-3);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 a {
-  color: #0a66c2;
+  color: var(--fb-pencil-ink);
   text-decoration: none;
 }
 
@@ -127,76 +165,105 @@ a:hover {
 }
 
 button {
-  background: #0a66c2;
-  color: white;
-  border: none;
-  padding: 12px;
-  border-radius: 24px;
-  font-weight: 600;
-  font-size: 14px;
+  font: inherit;
   cursor: pointer;
-  transition: all 0.2s;
-  margin-top: 8px;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--fb-pencil);
+  outline-offset: 2px;
+}
+
+#saveBtn {
   display: flex;
   align-items: center;
   justify-content: center;
+  height: 36px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fb-ink);
+  color: var(--fb-sheet);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 150ms var(--fb-ease), transform 150ms var(--fb-ease);
 }
 
-button:hover {
-  background: #004182;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(10, 102, 194, 0.2);
+#saveBtn:hover {
+  background: color-mix(in srgb, var(--fb-ink) 88%, var(--fb-paper));
 }
 
-button:active {
-  transform: translateY(0);
+#saveBtn:active {
+  transform: scale(0.98);
 }
 
-#status {
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: center;
-  min-height: 20px;
-  font-weight: 500;
-}
-
-.success {
-  color: #057642;
-}
-
-.warning {
-  color: #915907;
-}
-
-.pending {
-  color: #666;
-}
-
-button:disabled {
-  opacity: 0.7;
+#saveBtn:disabled {
+  opacity: 0.6;
   cursor: wait;
   transform: none;
-  box-shadow: none;
+}
+
+.icon-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fb-ink-3);
+  transition: background-color 150ms var(--fb-ease), color 150ms var(--fb-ease);
+}
+
+.icon-btn:hover {
+  background: var(--fb-raised);
+  color: var(--fb-pencil-ink);
 }
 
 .icon-btn[hidden] {
   display: none;
 }
 
-.error {
-  color: #cc1016;
-}
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .section-divider {
-  border-top: 1px solid #e6e9ec;
-  margin: 2px 0;
+  height: 1px;
+  background: var(--fb-line);
 }
 
 #styleHelp {
   margin-top: -10px;
+}
+
+#status {
+  min-height: 16px;
+  margin-top: -4px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.success {
+  color: var(--fb-good);
+}
+
+.warning {
+  color: var(--fb-warn);
+}
+
+.pending {
+  color: var(--fb-ink-3);
+}
+
+.error {
+  color: var(--fb-pencil-ink);
 }

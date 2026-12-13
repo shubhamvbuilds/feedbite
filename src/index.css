@@ -1,94 +1,50 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Feedbite design tokens: an editor's desk.
+ * Warm newsprint neutrals, near-black ink, one editor's-red accent.
+ * The same values are used by the extension (extension/styles.css, popup.css).
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    /* Neutral ramp (warm paper) */
+    --paper: 40 33% 95%;         /* #f7f4ee page */
+    --sheet: 40 45% 98%;         /* #fdfbf7 card */
+    --raised: 38 32% 91%;        /* #efe9df input, active row */
+    --ink: 34 17% 10%;           /* #1f1b16 primary text */
+    --ink-2: 33 12% 33%;         /* #5e554a secondary text */
+    --ink-3: 34 8% 44%;          /* #77706a muted text, icons */
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    /* Editor's red: primary action, signature rule, key figure */
+    --pencil: 4 63% 48%;         /* #c8372d */
+    --pencil-ink: 4 64% 40%;     /* #a72d24 accent as text on paper */
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-
-    --primary: 213 100% 40%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 217 20% 96%;
-    --secondary-foreground: 220 16% 36%;
-
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    /* shadcn component aliases */
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--sheet);
+    --card-foreground: var(--ink);
+    --popover: var(--sheet);
+    --popover-foreground: var(--ink);
+    --primary: var(--pencil);
+    --primary-foreground: 40 45% 98%;
+    --secondary: var(--raised);
+    --secondary-foreground: var(--ink);
+    --muted: var(--raised);
+    --muted-foreground: var(--ink-3);
+    --accent: var(--raised);
+    --accent-foreground: var(--ink);
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 40 45% 98%;
+    --border: 34 17% 10% / 0.1;
+    --input: 34 17% 10% / 0.14;
+    --ring: var(--pencil);
 
     --radius: 0.5rem;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-  }
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('https://fonts.cdnfonts.com/s/59278/SFPRODISPLAYREGULAR.woff') format('woff');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('https://fonts.cdnfonts.com/s/59278/SFPRODISPLAYMEDIUM.woff') format('woff');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SF Pro Display';
-  src: url('https://fonts.cdnfonts.com/s/59278/SFPRODISPLAYBOLD.woff') format('woff');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
 }
 
 @layer base {
@@ -96,29 +52,55 @@
     @apply border-border;
   }
 
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply bg-background text-foreground font-sans;
-    font-family: 'SF Pro Display', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   }
 
-  .glass-panel {
-    @apply bg-white/90 backdrop-blur-sm border border-white/20 shadow-subtle;
+  :focus-visible {
+    outline: 2px solid hsl(var(--pencil));
+    outline-offset: 2px;
   }
 
-  .summary-tag {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors;
+  ::selection {
+    background: hsl(var(--pencil) / 0.16);
+  }
+}
+
+@layer components {
+  /* The signature: an editor's red rule down the left of a summary */
+  .margin-rule {
+    border-left: 2px solid hsl(var(--pencil));
+    padding-left: 12px;
   }
 
-  .summary-panel {
-    @apply rounded-xl bg-summary-background backdrop-blur-xs border border-summary-border shadow-float overflow-hidden;
-    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  .fade-rise {
+    animation: fade-rise 400ms var(--ease) both;
   }
-  
-  .summary-panel.show {
-    @apply animate-scale-in;
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
-  
-  .summary-panel.hide {
-    @apply animate-fade-out;
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .fade-rise {
+    animation: none;
   }
 }

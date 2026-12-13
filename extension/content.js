@@ -194,14 +194,11 @@ function addSummarizeButton(post, { container, referenceNode }) {
   button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-expanded', 'false');
   button.innerHTML = `
-    <svg class="summarize-btn-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
-      <polyline points="14 2 14 8 20 8"></polyline>
-      <line x1="16" x2="8" y1="13" y2="13"></line>
-      <line x1="16" x2="8" y1="17" y2="17"></line>
-      <line x1="10" x2="8" y1="9" y2="9"></line>
+    <svg class="summarize-btn-icon" aria-hidden="true" viewBox="0 0 16 16" fill="none">
+      <rect class="summarize-btn-rule" x="2" y="2.5" width="1.75" height="11" rx="0.875"></rect>
+      <path d="M6.5 4.5h7.5M6.5 8h7.5M6.5 11.5h4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
     </svg>
-    Summarize
+    <span>Summarize</span>
   `;
 
   if (referenceNode) {
@@ -225,10 +222,14 @@ function addSummarizeButton(post, { container, referenceNode }) {
     container.appendChild(button);
   }
 
+  // Match LinkedIn's light or dark mode (it can differ from the OS setting).
+  button.dataset.theme = detectTheme(button);
+
   button.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
 
+    button.dataset.theme = detectTheme(button);
     const wasOpenHere = activePanel && activePanel._button === button;
     closePanel();
     if (!wasOpenHere) {
@@ -349,7 +350,7 @@ async function openPanel(post, button) {
     }
 
     if (panel.isConnected && activePanel === panel) {
-      showSummary(panel, summary);
+      showSummary(panel, summary, text);
     }
   } catch (error) {
     console.error('Feedbite: error summarizing post:', error);
@@ -384,6 +385,7 @@ async function findReplacementModel(provider, apiKey, failedModel) {
 function createSummaryPanel(button) {
   const panel = document.createElement('div');
   panel.className = 'summary-panel';
+  panel.dataset.theme = detectTheme(button);
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Feedbite post summary');
   panel._button = button;
@@ -434,6 +436,20 @@ function createSummaryPanel(button) {
   return panel;
 }
 
+// LinkedIn can be in dark mode independently of the OS setting, so look at
+// the background the button actually sits on.
+function detectTheme(node) {
+  for (let n = node.parentElement; n && n.nodeType === 1; n = n.parentElement) {
+    const match = getComputedStyle(n).backgroundColor.match(/[\d.]+/g);
+    if (!match) continue;
+    const [r, g, b, a = 1] = match.map(Number);
+    if (a < 0.5) continue;
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    return luminance < 0.5 ? 'dark' : 'light';
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 function closePanel(panel = activePanel) {
   if (!panel) return;
   if (activePanel === panel) activePanel = null;
@@ -450,7 +466,11 @@ function renderPanel(panel, { titleHtml, titleClass = '', bodyHtml }) {
   panel.innerHTML = `
     <div class="summary-header">
       <div class="summary-title ${titleClass}">${titleHtml}</div>
-      <button type="button" class="close-btn" title="Close" aria-label="Close summary">×</button>
+      <button type="button" class="close-btn" title="Close (Esc)" aria-label="Close summary">
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M4 4l8 8M12 4l-8 8"></path>
+        </svg>
+      </button>
     </div>
     <div class="summary-content" aria-live="polite">${bodyHtml}</div>
   `;
@@ -463,33 +483,27 @@ function renderPanel(panel, { titleHtml, titleClass = '', bodyHtml }) {
 
 function showLoadingState(panel) {
   renderPanel(panel, {
-    titleHtml: '<div class="spinner" aria-hidden="true"></div> Generating Summary...',
-    bodyHtml: '<p class="summary-text">Analyzing post content with AI...</p>'
+    titleHtml: '<span class="spinner" aria-hidden="true"></span>Summarizing',
+    bodyHtml: `
+      <div class="feedbite-rule feedbite-placeholder" aria-label="Reading the post">
+        <span></span><span></span><span></span>
+      </div>`
   });
 }
 
 // All dynamic text below is inserted with textContent, never as HTML: model
 // output is derived from untrusted post text.
-function showSummary(panel, summary) {
+function showSummary(panel, summary, sourceText = '') {
   renderPanel(panel, {
-    titleHtml: `
-      <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-        <polyline points="14 2 14 8 20 8"></polyline>
-        <line x1="16" x2="8" y1="13" y2="13"></line>
-        <line x1="16" x2="8" y1="17" y2="17"></line>
-        <line x1="10" x2="8" y1="9" y2="9"></line>
-      </svg>
-      Post Summary`,
-    bodyHtml: ''
+    titleHtml: 'Summary<span class="feedbite-meta"></span>',
+    bodyHtml: '<div class="feedbite-rule"></div>'
   });
 
-  const content = panel.querySelector('.summary-content');
+  const content = panel.querySelector('.feedbite-rule');
   const s = summary || {};
   const blocks = [];
 
   if (s.tldr) {
-    blocks.push(el('div', 'tldr-badge', 'TL;DR'));
     blocks.push(el('p', 'summary-text feedbite-tldr', s.tldr));
   }
 
@@ -498,9 +512,14 @@ function showSummary(panel, summary) {
     const verdict = el('div', 'feedbite-verdict');
     const score = el('div', 'feedbite-score');
     score.setAttribute('aria-label', `Worth reading: ${s.score} out of 5`);
+    const pips = el('span', 'feedbite-pips');
+    pips.setAttribute('aria-hidden', 'true');
+    for (let i = 1; i <= 5; i++) {
+      pips.append(el('span', i <= s.score ? 'feedbite-pip feedbite-pip-on' : 'feedbite-pip'));
+    }
     score.append(
       el('span', 'feedbite-score-label', 'Worth reading'),
-      el('span', 'feedbite-stars', '★'.repeat(s.score) + '☆'.repeat(5 - s.score)),
+      pips,
       el('span', 'feedbite-score-value', `${s.score}/5`)
     );
     verdict.append(score);
@@ -527,12 +546,23 @@ function showSummary(panel, summary) {
     blocks.push(el('p', 'summary-text', 'The AI returned an empty summary. Try again.'));
   }
 
-  // Divider between the TL;DR and whatever follows it
-  if (s.tldr && blocks.length > 2) {
-    blocks.splice(2, 0, el('hr', 'feedbite-divider'));
+  // The verdict reads first, above the one-line summary
+  if (s.score && s.tldr) {
+    const verdictIndex = blocks.findIndex((b) => b.classList.contains('feedbite-verdict'));
+    blocks.unshift(...blocks.splice(verdictIndex, 1));
   }
 
   content.append(...blocks);
+
+  const before = countWords(sourceText);
+  const after = countWords(blocks.map((b) => b.textContent).join(' '));
+  if (before && after) {
+    panel.querySelector('.feedbite-meta').textContent = `${before} → ${after} words`;
+  }
+}
+
+function countWords(text) {
+  return (String(text || '').trim().match(/\S+/g) || []).length;
 }
 
 // Create an element with plain-text content (never parsed as HTML).
@@ -545,9 +575,9 @@ function el(tag, className, text) {
 
 function showError(panel, message, onRetry) {
   renderPanel(panel, {
-    titleHtml: 'Error',
+    titleHtml: "Couldn't summarize",
     titleClass: 'feedbite-error-title',
-    bodyHtml: '<p class="summary-text feedbite-error"></p>'
+    bodyHtml: '<div class="feedbite-rule feedbite-rule-error"><p class="summary-text feedbite-error"></p></div>'
   });
 
   panel.querySelector('.feedbite-error').textContent = toDisplayText(message);
@@ -561,7 +591,7 @@ function showError(panel, message, onRetry) {
       e.stopPropagation();
       onRetry();
     });
-    panel.querySelector('.summary-content').appendChild(retry);
+    panel.querySelector('.feedbite-rule').appendChild(retry);
   }
 }
 
