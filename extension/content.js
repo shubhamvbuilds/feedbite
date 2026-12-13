@@ -1,7 +1,7 @@
 // Feedbite content script: adds a "Summarize" button to LinkedIn posts.
 // Provider config and API calls live in providers.js, which loads first.
 
-const { PROVIDERS, SUMMARY_STYLES, DEFAULT_STYLE, summarize } = globalThis.FeedbiteProviders;
+const { PROVIDERS, SUMMARY_STYLES, DEFAULT_STYLE, summarize, verifyApiKey, pickFallbackModel } = globalThis.FeedbiteProviders;
 
 // Feed post containers. LinkedIn obfuscates class names but keeps these
 // data attributes stable. The 2026 feed (/feed/foryou/) marks each post with
@@ -320,7 +320,10 @@ async function openPanel(post, button) {
 
     // customModel is the pre-1.2 single-model setting, kept as a fallback
     // until the popup migrates it to a per-provider key.
-    const model = settings[`${provider}Model`] || settings.customModel || config.defaultModel;
+    // A model the user picked is never swapped silently. Without one we use
+    // the built-in default, or the replacement found when it was retired.
+    const chosenModel = settings[`${provider}Model`] || settings.customModel || '';
+    const model = chosenModel || settings[`${provider}AutoModel`] || config.defaultModel;
 
     const text = await getFullPostText(post);
     if (!text) {
@@ -330,10 +333,20 @@ async function openPanel(post, button) {
     const style = SUMMARY_STYLES[settings.summaryStyle] ? settings.summaryStyle : DEFAULT_STYLE;
     const language = typeof settings.summaryLanguage === 'string' ? settings.summaryLanguage : '';
 
-    const key = [provider, model, style, language, hashText(text)].join('|');
-    const summary = await getCachedSummary(key, () =>
-      summarize(text, { provider, apiKey, model, style, language })
-    );
+    const run = (modelId) =>
+      getCachedSummary([provider, modelId, style, language, hashText(text)].join('|'), () =>
+        summarize(text, { provider, apiKey, model: modelId, style, language })
+      );
+
+    let summary;
+    try {
+      summary = await run(model);
+    } catch (error) {
+      if (!error || error.kind !== 'model' || chosenModel) throw error;
+      const fallback = await findReplacementModel(provider, apiKey, model);
+      if (!fallback) throw error;
+      summary = await run(fallback);
+    }
 
     if (panel.isConnected && activePanel === panel) {
       showSummary(panel, summary);
@@ -350,6 +363,21 @@ async function openPanel(post, button) {
         };
       showError(panel, (error && error.message) || 'Failed to summarize post.', retry);
     }
+  }
+}
+
+// The default model was retired: pick one the account still has and
+// remember it, so later summaries don't hit the dead model first.
+async function findReplacementModel(provider, apiKey, failedModel) {
+  try {
+    const { chatModels } = await verifyApiKey(provider, apiKey);
+    const fallback = pickFallbackModel(provider, chatModels, failedModel);
+    if (fallback) {
+      chrome.storage.local.set({ [`${provider}AutoModel`]: fallback });
+    }
+    return fallback;
+  } catch (err) {
+    return '';
   }
 }
 

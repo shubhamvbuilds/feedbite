@@ -134,3 +134,12 @@ test('verifyApiKey filters out non-chat models', async () => {
   assert.equal(allModels.length, 4);
   assert.deepEqual(plain(chatModels), ['gpt-4o']);
 });
+
+test('pickFallbackModel prefers suggested models the account still has', () => {
+  const { pickFallbackModel } = loadProviders();
+
+  assert.equal(pickFallbackModel('groq', ['qwen/qwen3.6-27b', 'openai/gpt-oss-20b'], 'openai/gpt-oss-120b'), 'openai/gpt-oss-20b');
+  assert.equal(pickFallbackModel('groq', ['some-new-model'], 'openai/gpt-oss-120b'), 'some-new-model');
+  assert.equal(pickFallbackModel('groq', ['openai/gpt-oss-120b'], 'openai/gpt-oss-120b'), '');
+  assert.equal(pickFallbackModel('groq', [], 'x'), '');
+});
