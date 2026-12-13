@@ -4,10 +4,12 @@
 const { PROVIDERS, SUMMARY_STYLES, DEFAULT_STYLE, summarize } = globalThis.FeedbiteProviders;
 
 // Feed post containers. LinkedIn obfuscates class names but keeps these
-// data attributes stable.
-const POST_SELECTOR = 'div[data-urn], div[componentkey^="expandedurn"], div[componentkey^="urn:li:activity"]';
+// data attributes stable. The 2026 feed (/feed/foryou/) marks each post with
+// componentkey="expanded<opaque id>"; the older layouts used data-urn.
+const POST_SELECTOR = 'div[data-urn], div[componentkey^="expanded"], div[componentkey^="urn:li:activity"]';
 
 const POST_TEXT_SELECTORS = [
+  '[data-testid="expandable-text-box"]',
   '.feed-shared-update-v2__description',
   '[data-view-name="feed-commentary"]',
   '.update-components-text'
@@ -17,6 +19,7 @@ const POST_TEXT_SELECTORS = [
 // Class and icon selectors come first because aria-label text is translated
 // into the user's LinkedIn language; the English labels are a last resort.
 const OPTIONS_BUTTON_SELECTORS = [
+  'button:has(svg[id^="ellipses-horizontal"])',
   '.feed-shared-control-menu__trigger',
   'button:has(svg[data-test-icon^="overflow"])',
   'button:has(use[href*="overflow"])',
@@ -250,9 +253,26 @@ async function getFullPostText(post) {
     seeMore.click();
     await new Promise((resolve) => setTimeout(resolve, 250));
     textEl = findPostTextElement(post) || textEl;
+    return readPostText(textEl);
   }
 
-  return readPostText(textEl);
+  // The 2026 feed's "…more" toggle has no expanded/collapsed attribute, so
+  // click it, keep whichever reading is longer, and undo the click if it
+  // collapsed a post the user had already expanded.
+  const toggle = post.querySelector('button[data-testid="expandable-text-button"]');
+  const before = readPostText(textEl);
+  if (!toggle) return before;
+
+  toggle.click();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const after = readPostText(findPostTextElement(post) || textEl);
+
+  if (after.length < before.length) {
+    const undo = post.querySelector('button[data-testid="expandable-text-button"]');
+    if (undo) undo.click();
+    return before;
+  }
+  return after;
 }
 
 function hashText(text) {
