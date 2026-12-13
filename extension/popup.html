@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
   <meta charset="UTF-8">
-  <title>FeedBite Settings</title>
+  <title>Feedbite settings</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 
@@ -11,24 +11,17 @@
   <div class="container">
     <div class="header">
       <div class="logo">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" x2="8" y1="13" y2="13"></line>
-          <line x1="16" x2="8" y1="17" y2="17"></line>
-          <line x1="10" x2="8" y1="9" y2="9"></line>
-        </svg>
-        <span>FeedBite</span>
+        <img src="icons/icon48.png" width="24" height="24" alt="" />
+        <span>Feedbite</span>
       </div>
       <div class="version" id="version"></div>
     </div>
 
     <div class="form-group">
-      <label for="provider">AI Provider</label>
+      <label for="provider">AI provider</label>
       <div class="select-wrapper">
         <select id="provider">
-          <option value="groq">Groq (Fastest)</option>
+          <option value="groq">Groq (fastest)</option>
           <option value="openai">OpenAI</option>
           <option value="gemini">Google Gemini</option>
         </select>
@@ -36,11 +29,11 @@
     </div>
 
     <div class="form-group" id="apiKeyGroup">
-      <label for="apiKey" id="apiKeyLabel">API Key</label>
+      <label for="apiKey" id="apiKeyLabel">API key</label>
       <div class="input-with-button">
-        <input type="password" id="apiKey" placeholder="Enter your API key" autocomplete="off" spellcheck="false" />
-        <button id="removeKeyBtn" class="icon-btn" type="button" title="Remove API Key" aria-label="Remove API key" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <input type="password" id="apiKey" placeholder="API key" autocomplete="off" spellcheck="false" />
+        <button id="removeKeyBtn" class="icon-btn" type="button" title="Remove API key" aria-label="Remove API key" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 6h18"></path>
             <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
             <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
@@ -51,10 +44,10 @@
     </div>
 
     <div class="form-group">
-      <label for="model">Model (Optional)</label>
+      <label for="model">Model <span class="optional">optional</span></label>
       <input type="text" id="model" list="modelOptions" placeholder="Default model" autocomplete="off" spellcheck="false" />
       <datalist id="modelOptions"></datalist>
-      <p class="help-text">Pick from the list or leave empty for the default</p>
+      <p class="help-text">Pick from the list, or leave empty for the default</p>
     </div>
 
     <div class="section-divider" role="presentation"></div>
@@ -69,10 +62,10 @@
         <select id="summaryLanguage"></select>
       </div>
     </div>
-    <p class="help-text" id="styleHelp">Style and language are saved as soon as you change them.</p>
+    <p class="help-text" id="styleHelp">Saved as soon as you change them</p>
 
     <button id="saveBtn" type="button">
-      <span>Verify &amp; Save</span>
+      <span>Verify and save</span>
     </button>
     <div id="status" role="status" aria-live="polite"></div>
   </div>

@@ -1,28 +1,79 @@
-import React from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { motion, useScroll, useTransform } from "framer-motion";
 import {
-  FileTextIcon,
-  ZapIcon,
-  ShieldCheckIcon,
-  ListChecksIcon,
-  LanguagesIcon,
-  KeyRoundIcon,
-  MousePointerClickIcon,
-  ChevronDownIcon,
-  MessageSquareIcon,
-  ArrowRightIcon,
-  ChromeIcon,
-  CheckCircleIcon,
-  SparklesIcon,
-  PlayCircleIcon,
+  ArrowRight,
+  ChevronDown,
+  Gauge,
+  KeyRound,
+  Languages,
+  ListChecks,
+  Menu,
+  MousePointerClick,
+  ShieldCheck,
 } from "lucide-react";
-import ExtensionDemo from "@/components/ExtensionDemo";
+import HeroPreview from "@/components/HeroPreview";
+import Logo from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 
+const STORE_URL = "https://chromewebstore.google.com/detail/mnbbbmdiphmdplpgoligldmnifckogfc";
 const DEMO_URL = "https://www.loom.com/share/c5028891276d46d983ca7ea387eac51a";
 const DEMO_EMBED_URL = "https://www.loom.com/embed/c5028891276d46d983ca7ea387eac51a";
 const FEEDBACK_URL = "https://github.com/shubhamvbuilds/feedbite/issues";
+
+const NAV = [
+  { href: "#features", label: "Features" },
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#demo", label: "Demo" },
+  { href: "#faq", label: "FAQ" },
+];
+
+const FEATURES = [
+  {
+    icon: MousePointerClick,
+    title: "Right next to the post",
+    body: "A Summarize button sits beside each post's menu, in any LinkedIn language. Long posts are expanded before they're read, so nothing gets cut off.",
+  },
+  {
+    icon: ListChecks,
+    title: "Three ways to read",
+    body: "A one-line TL;DR with the key points, a short list of takeaways, or a verdict on whether the full post is worth your time.",
+  },
+  {
+    icon: Gauge,
+    title: "A hype check",
+    body: "The verdict style scores a post from 1 to 5 and says how much of it is engagement bait rather than substance.",
+  },
+  {
+    icon: Languages,
+    title: "In your language",
+    body: "Summaries in the post's own language, or translated into English, Hindi, Spanish, French, German, Japanese and six more.",
+  },
+  {
+    icon: KeyRound,
+    title: "Your AI, your key",
+    body: "Works with Groq, OpenAI or Google Gemini. The key is checked when you save it, so a typo shows up straight away.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Nothing in between",
+    body: "No Feedbite servers and no tracking. Your key stays in your browser, and post text goes only to the provider you pick.",
+  },
+];
+
+const STEPS = [
+  {
+    title: "Add it to Chrome",
+    body: "Install from the Chrome Web Store. It works on linkedin.com and nowhere else.",
+  },
+  {
+    title: "Paste an API key",
+    body: "Open the Feedbite icon, pick Groq, OpenAI or Gemini and paste your key. Groq and Gemini both have free tiers.",
+  },
+  {
+    title: "Click Summarize",
+    body: "On any long post in your feed. The summary opens right under the button, and Escape closes it.",
+  },
+];
 
 const FAQS = [
   {
@@ -48,7 +99,7 @@ const FAQS = [
   {
     question: "Why don't I see the Summarize button on a post?",
     answer:
-      "Very short posts (under about 50 characters) are skipped, since there is nothing to summarize. If longer posts are missing the button, LinkedIn may have changed its layout: please report it via Feedback & bugs at the bottom of this page.",
+      "Very short posts (under about 50 characters) are skipped, since there is nothing to summarize. If longer posts are missing the button, LinkedIn may have changed its layout: please report it via Feedback at the bottom of this page.",
   },
   {
     question: "Which browsers are supported?",
@@ -57,533 +108,198 @@ const FAQS = [
   },
 ];
 
-const Index = () => {
-  const { scrollY } = useScroll();
-  const headerOpacity = useTransform(scrollY, [0, 50], [0, 1]);
-  const headerShadow = useTransform(
-    scrollY,
-    [0, 50],
-    ["none", "0 4px 20px -2px rgba(0, 0, 0, 0.05)"]
-  );
+const openStore = () => window.open(STORE_URL, "_blank", "noopener");
 
-  const handleInstallClick = () => {
-    const extensionUrl =
-      "https://chromewebstore.google.com/detail/mnbbbmdiphmdplpgoligldmnifckogfc";
-    window.open(extensionUrl, "_blank");
-  };
+const SectionTitle = ({ children }: { children: ReactNode }) => (
+  <h2 className="font-serif text-4xl font-normal leading-[1.1] tracking-[-0.02em] text-ink">{children}</h2>
+);
 
-  const handleDemoClick = () => {
-    document.getElementById("demo")?.scrollIntoView({ behavior: "smooth" });
-  };
+const Index = () => (
+  <div className="min-h-screen bg-paper text-ink">
+    {/* Navigation */}
+    <header className="sticky top-0 z-50 border-b border-hairline bg-paper/90 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+        <Logo />
 
-  return (
-    <div className="min-h-screen bg-white font-sans selection:bg-linkedin-blue/20 selection:text-linkedin-blue">
-      {/* Floating Header */}
-      <motion.header
-        style={{
-          backgroundColor: "rgba(255, 255, 255, 0.8)",
-          backdropFilter: "blur(12px)",
-          borderBottom: "1px solid rgba(0,0,0,0.05)",
-          boxShadow: headerShadow,
-        }}
-        className="fixed top-0 left-0 right-0 z-50 px-6 h-16 flex items-center justify-between transition-all duration-300"
-      >
-        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 cursor-pointer">
-            <div className="bg-linkedin-blue text-white p-1.5 rounded-lg">
-              <FileTextIcon className="w-5 h-5" />
-            </div>
-            <span className="text-lg font-bold text-gray-900 tracking-tight">
-              Feedbite
-            </span>
-          </Link>
-
-          <div className="hidden md:flex items-center gap-8">
-            <a
-              href="#features"
-              className="text-sm font-medium text-gray-600 hover:text-linkedin-blue transition-colors"
-            >
-              Features
+        <nav className="hidden items-center gap-8 md:flex" aria-label="Main">
+          {NAV.map((item) => (
+            <a key={item.href} href={item.href} className="text-sm text-ink-2 transition-colors hover:text-ink">
+              {item.label}
             </a>
-            <a
-              href="#how-it-works"
-              className="text-sm font-medium text-gray-600 hover:text-linkedin-blue transition-colors"
-            >
-              How it Works
-            </a>
-            <a
-              href="#demo"
-              className="text-sm font-medium text-gray-600 hover:text-linkedin-blue transition-colors"
-            >
-              Demo
-            </a>
-            <a
-              href="#faq"
-              className="text-sm font-medium text-gray-600 hover:text-linkedin-blue transition-colors"
-            >
-              FAQ
-            </a>
-          </div>
+          ))}
+        </nav>
 
-          <Button
-            onClick={handleInstallClick}
-            className="bg-gray-900 hover:bg-gray-800 text-white rounded-full px-6 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5"
-          >
-            Download
+        <div className="flex items-center gap-2">
+          <Button variant="ink" size="sm" onClick={openStore}>
+            Add to Chrome
           </Button>
+          <details className="relative md:hidden">
+            <summary
+              aria-label="Menu"
+              className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-lg text-ink-2 hover:bg-raised [&::-webkit-details-marker]:hidden"
+            >
+              <Menu className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            </summary>
+            <nav
+              aria-label="Main"
+              className="absolute right-0 top-10 w-44 rounded-xl border border-hairline bg-sheet p-1 shadow-float"
+            >
+              {NAV.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="flex h-9 items-center rounded-lg px-3 text-sm text-ink-2 hover:bg-raised hover:text-ink"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          </details>
         </div>
-      </motion.header>
+      </div>
+    </header>
 
-      <main className="pt-24 pb-16">
-        {/* Hero Section */}
-        <section className="px-6 lg:px-8 max-w-7xl mx-auto mb-24 lg:mb-32 relative overflow-hidden">
-          {/* Background decorations */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-gradient-to-br from-linkedin-blue/5 via-blue-100/20 to-purple-100/10 rounded-full blur-3xl -z-10"></div>
-          <div className="absolute top-40 -left-20 w-72 h-72 bg-blue-200/30 rounded-full blur-3xl -z-10"></div>
-          <div className="absolute top-20 -right-20 w-96 h-96 bg-purple-200/20 rounded-full blur-3xl -z-10"></div>
-
-          <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="text-center lg:text-left"
-            >
-              {/* Badge */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.1 }}
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-linkedin-blue/10 to-blue-100 border border-linkedin-blue/20 rounded-full px-4 py-1.5 mb-6"
-              >
-                <SparklesIcon className="w-4 h-4 text-linkedin-blue" />
-                <span className="text-sm font-semibold text-linkedin-blue">
-                  AI-Powered Summaries
-                </span>
-              </motion.div>
-
-              <motion.h1
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.2 }}
-                className="text-5xl lg:text-7xl font-bold tracking-tight text-gray-900 mb-6 leading-[1.05]"
-              >
-                Master Your{" "}
-                <span className="relative">
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-linkedin-blue via-blue-600 to-blue-700">
-                    LinkedIn Feed
-                  </span>
-                  <svg
-                    className="absolute -bottom-2 left-0 w-full"
-                    viewBox="0 0 300 12"
-                    fill="none"
-                  >
-                    <motion.path
-                      initial={{ pathLength: 0 }}
-                      animate={{ pathLength: 1 }}
-                      transition={{ duration: 0.8, delay: 0.8 }}
-                      d="M2 8C50 4 100 2 150 6C200 10 250 4 298 8"
-                      stroke="url(#gradient)"
-                      strokeWidth="4"
-                      strokeLinecap="round"
-                    />
-                    <defs>
-                      <linearGradient
-                        id="gradient"
-                        x1="0%"
-                        y1="0%"
-                        x2="100%"
-                        y2="0%"
-                      >
-                        <stop offset="0%" stopColor="#0A66C2" />
-                        <stop offset="100%" stopColor="#2563eb" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-                </span>
-              </motion.h1>
-
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.3 }}
-                className="text-xl text-gray-600 mb-8 leading-relaxed max-w-xl mx-auto lg:mx-0"
-              >
-                Stop scrolling through walls of text. Get instant, AI-powered
-                summaries of LinkedIn posts with a single click.{" "}
-                <span className="text-gray-900 font-semibold">
-                  Save hours every week.
-                </span>
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.4 }}
-                className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 mb-8"
-              >
-                <Button
-                  size="lg"
-                  onClick={handleInstallClick}
-                  className="h-14 px-8 text-lg rounded-full bg-linkedin-blue hover:bg-blue-700 shadow-[0_8px_30px_-6px_rgba(10,102,194,0.5)] hover:shadow-[0_12px_40px_-6px_rgba(10,102,194,0.6)] transition-all w-full sm:w-auto group"
-                >
-                  <ChromeIcon className="mr-2 w-5 h-5" />
-                  Add to Chrome - It's Free
-                  <ArrowRightIcon className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={handleDemoClick}
-                  className="h-14 px-8 text-lg rounded-full border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 w-full sm:w-auto transition-all group"
-                >
-                  <PlayCircleIcon className="mr-2 w-5 h-5 text-linkedin-blue group-hover:scale-110 transition-transform" />
-                  View Demo
-                </Button>
-              </motion.div>
-
-              {/* Feature highlights */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.5 }}
-                className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 text-sm text-gray-500"
-              >
-                <div className="flex items-center gap-2">
-                  <CheckCircleIcon className="w-4 h-4 text-green-500" />
-                  <span className="text-gray-600">Free forever</span>
-                </div>
-                <div className="hidden sm:block w-px h-4 bg-gray-200"></div>
-                <div className="flex items-center gap-2">
-                  <CheckCircleIcon className="w-4 h-4 text-green-500" />
-                  <span className="text-gray-600">No account required</span>
-                </div>
-                <div className="hidden sm:block w-px h-4 bg-gray-200"></div>
-                <div className="flex items-center gap-2">
-                  <CheckCircleIcon className="w-4 h-4 text-green-500" />
-                  <span className="text-gray-600">Privacy focused</span>
-                </div>
-              </motion.div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 40, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.8, delay: 0.3 }}
-              className="relative"
-            >
-              {/* Glow effect behind browser */}
-              <div className="absolute -inset-4 bg-gradient-to-r from-linkedin-blue/20 via-blue-300/30 to-purple-300/20 rounded-[2rem] blur-2xl opacity-60 -z-10"></div>
-              <motion.div
-                animate={{
-                  boxShadow: [
-                    "0 25px 50px -12px rgba(10, 102, 194, 0.15)",
-                    "0 35px 60px -12px rgba(10, 102, 194, 0.25)",
-                    "0 25px 50px -12px rgba(10, 102, 194, 0.15)",
-                  ],
-                }}
-                transition={{
-                  duration: 4,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className="relative rounded-2xl overflow-hidden border border-gray-200/80 bg-white"
-              >
-                <div className="absolute top-0 left-0 right-0 h-12 bg-gradient-to-b from-gray-100 to-gray-50 border-b border-gray-200 flex items-center px-4 gap-2 z-10">
-                  <div className="flex gap-1.5">
-                    <div className="w-3 h-3 rounded-full bg-[#FF5F57] shadow-sm"></div>
-                    <div className="w-3 h-3 rounded-full bg-[#FFBD2E] shadow-sm"></div>
-                    <div className="w-3 h-3 rounded-full bg-[#28CA41] shadow-sm"></div>
-                  </div>
-                  <div className="flex-1 text-center">
-                    <div className="bg-white border border-gray-200 rounded-lg py-1.5 px-4 text-xs text-gray-600 inline-flex items-center gap-2 mx-auto shadow-sm">
-                      <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                      <span className="font-medium">linkedin.com/feed</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="pt-12 bg-gradient-to-b from-gray-50 to-white">
-                  <ExtensionDemo />
-                </div>
-              </motion.div>
-
-              {/* Floating Badge - Time Saved */}
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0, y: [0, -8, 0] }}
-                transition={{
-                  opacity: { duration: 0.5, delay: 0.7 },
-                  x: { duration: 0.5, delay: 0.7 },
-                  y: {
-                    duration: 3,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                    delay: 1,
-                  },
-                }}
-                className="absolute bottom-8 -right-4 lg:-right-8 bg-white p-4 rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.15)] border border-gray-100 flex items-center gap-3 z-20"
-              >
-                <div className="bg-gradient-to-br from-green-400 to-emerald-500 p-2.5 rounded-xl shadow-lg shadow-green-500/20">
-                  <ZapIcon className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 font-medium">
-                    Works with
-                  </p>
-                  <p className="text-base font-bold text-gray-900">
-                    Groq, OpenAI &amp; Gemini
-                  </p>
-                </div>
-              </motion.div>
-            </motion.div>
+    <main>
+      {/* Hero */}
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-24 pt-12 lg:min-h-[calc(100vh-64px)] lg:grid-cols-[1fr_1.1fr] lg:gap-16 lg:py-16">
+        <div className="fade-rise">
+          <h1 className="font-serif text-[40px] font-normal leading-[1.05] tracking-[-0.02em] text-ink sm:text-[56px] lg:text-[64px] lg:tracking-[-0.03em]">
+            The short version of every LinkedIn post
+          </h1>
+          <p className="mt-6 max-w-[34rem] text-lg leading-[1.6] text-ink-2">
+            Feedbite puts a Summarize button on each post in your feed. One click gives you the point, the takeaways,
+            or a straight answer on whether it's worth reading. Free, using your own Groq, OpenAI or Gemini key.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Button size="lg" onClick={openStore}>
+              Add to Chrome
+              <ArrowRight className="!h-[18px] !w-[18px]" strokeWidth={1.5} />
+            </Button>
+            <Button size="lg" variant="ghost" asChild>
+              <a href="#demo">Watch the demo</a>
+            </Button>
           </div>
-        </section>
+        </div>
 
-        {/* Features Grid */}
-        <section id="features" className="max-w-7xl mx-auto px-6 lg:px-8 mb-32">
-          <div className="text-center max-w-3xl mx-auto mb-20">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
-              Everything you need to read your feed faster
-            </h2>
-            <p className="text-lg text-gray-600">
-              One button on every post. Pick how you want it summarized, in
-              the language you read, with the AI provider you already use.
+        <div className="fade-rise [animation-delay:60ms]">
+          <HeroPreview />
+        </div>
+      </section>
+
+      {/* Features */}
+      <section id="features" className="scroll-mt-16 border-t border-hairline">
+        <div className="mx-auto grid max-w-6xl gap-12 px-6 py-24 lg:grid-cols-[1fr_2fr] lg:gap-16">
+          <div>
+            <SectionTitle>Built for reading a busy feed</SectionTitle>
+            <p className="mt-4 max-w-sm text-base leading-[1.6] text-ink-2">
+              One button, three ways to read, and nothing that sits between you and the AI provider you already use.
             </p>
           </div>
+          <dl className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
+            {FEATURES.map(({ icon: Icon, title, body }) => (
+              <div key={title}>
+                <dt className="flex items-center gap-2.5 text-[15px] font-medium text-ink">
+                  <Icon className="h-[18px] w-[18px] shrink-0 text-ink-3" strokeWidth={1.5} />
+                  {title}
+                </dt>
+                <dd className="mt-2 pl-7 text-sm leading-[1.6] text-ink-2">{body}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <FeatureCard
-              icon={<ZapIcon className="w-6 h-6 text-amber-500" />}
-              title="Instant TL;DR"
-              description="Get the gist of any post in seconds, with a one-line TL;DR and the key points underneath."
-              color="bg-amber-50"
-            />
-            <FeatureCard
-              icon={<ListChecksIcon className="w-6 h-6 text-linkedin-blue" />}
-              title="Choose your style"
-              description="A short summary, a bullet list of key takeaways, or a 'worth reading?' score with a hype check that flags engagement bait."
-              color="bg-blue-50"
-            />
-            <FeatureCard
-              icon={<LanguagesIcon className="w-6 h-6 text-purple-500" />}
-              title="Your language"
-              description="Summaries in the post's own language, or translated into English, Hindi, Spanish, French, German, Japanese and more."
-              color="bg-purple-50"
-            />
-            <FeatureCard
-              icon={<KeyRoundIcon className="w-6 h-6 text-rose-500" />}
-              title="Bring your own AI"
-              description="Use Groq, OpenAI or Google Gemini with your own key. Feedbite checks the key when you save it, so setup problems show up right away."
-              color="bg-rose-50"
-            />
-            <FeatureCard
-              icon={<MousePointerClickIcon className="w-6 h-6 text-teal-500" />}
-              title="Right where you read"
-              description="A Summarize button sits next to each post's menu, in any LinkedIn language. Long posts are expanded automatically before summarizing."
-              color="bg-teal-50"
-            />
-            <FeatureCard
-              icon={<ShieldCheckIcon className="w-6 h-6 text-green-500" />}
-              title="Privacy First"
-              description="No Feedbite servers and no tracking. Your API key stays in your browser, and post text goes only to the AI provider you choose."
-              color="bg-green-50"
-            />
-          </div>
-        </section>
+      {/* How it works */}
+      <section id="how-it-works" className="scroll-mt-16 border-t border-hairline bg-sheet">
+        <div className="mx-auto max-w-6xl px-6 py-24">
+          <SectionTitle>How it works</SectionTitle>
+          <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="border-t border-hairline pt-5">
+                <span className="font-mono text-xs text-ink-3 tabular-nums">Step {i + 1}</span>
+                <h3 className="mt-3 text-[17px] font-medium text-ink">{step.title}</h3>
+                <p className="mt-2 text-sm leading-[1.6] text-ink-2">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-        {/* How it Works */}
-        <section
-          id="how-it-works"
-          className="bg-gray-900 text-white py-24 rounded-[3rem] mx-4 lg:mx-8 mb-24 relative overflow-hidden"
-        >
-          <div className="absolute top-0 left-0 w-full h-full overflow-hidden opacity-20 pointer-events-none">
-            <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-blue-500 rounded-full blur-[100px] -translate-y-1/2 translate-x-1/2"></div>
-            <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-purple-500 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/2"></div>
-          </div>
-
-          <div className="max-w-7xl mx-auto px-6 relative z-10">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl md:text-4xl font-bold mb-6">
-                How Feedbite Works
-              </h2>
-              <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-                Three simple steps to reclaim your time and sanity on LinkedIn.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-12">
-              <Step
-                number="01"
-                title="Install Extension"
-                description="Add Feedbite to your browser in one click. It automatically detects LinkedIn pages."
-              />
-              <Step
-                number="02"
-                title="Add your API key"
-                description="Open the Feedbite icon, pick Groq, OpenAI or Gemini, and paste your API key. It's verified and stored only in your browser."
-              />
-              <Step
-                number="03"
-                title="Get Insights"
-                description="Click on the 'Summarize' button on any post to instantly reveal a concise summary. Read what matters, skip the fluff."
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Demo */}
-        <section id="demo" className="max-w-5xl mx-auto px-6 lg:px-8 mb-32 scroll-mt-24">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
-              See it in action
-            </h2>
-            <p className="text-lg text-gray-600">
-              A quick walkthrough: install, add a key, summarize a post.
-            </p>
-          </div>
-          <div className="relative w-full overflow-hidden rounded-2xl border border-gray-200 shadow-subtle bg-gray-100 aspect-video">
+      {/* Demo */}
+      <section id="demo" className="scroll-mt-16 border-t border-hairline">
+        <div className="mx-auto max-w-4xl px-6 py-24">
+          <SectionTitle>See it on a real feed</SectionTitle>
+          <p className="mt-4 text-base leading-[1.6] text-ink-2">Install, add a key, summarize a post. About two minutes.</p>
+          <div className="relative mt-10 aspect-video overflow-hidden rounded-2xl border border-hairline bg-raised shadow-float">
             <iframe
               src={DEMO_EMBED_URL}
               title="Feedbite demo video"
               loading="lazy"
               allow="fullscreen; picture-in-picture"
               allowFullScreen
-              className="absolute inset-0 w-full h-full"
+              className="absolute inset-0 h-full w-full"
             />
           </div>
-          <p className="text-center text-sm text-gray-500 mt-4">
+          <p className="mt-4 text-sm text-ink-3">
             Video not loading?{" "}
-            <a
-              href={DEMO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-linkedin-blue hover:underline"
-            >
+            <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="text-pencil-ink hover:underline">
               Watch it on Loom
             </a>
           </p>
-        </section>
+        </div>
+      </section>
 
-        {/* FAQ */}
-        <section id="faq" className="max-w-3xl mx-auto px-6 lg:px-8 mb-32 scroll-mt-24">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-10 text-center">
-            Frequently asked questions
-          </h2>
-          <div className="divide-y divide-gray-100 border-y border-gray-100">
+      {/* FAQ */}
+      <section id="faq" className="scroll-mt-16 border-t border-hairline">
+        <div className="mx-auto grid max-w-6xl gap-12 px-6 py-24 lg:grid-cols-[1fr_2fr] lg:gap-16">
+          <SectionTitle>Questions</SectionTitle>
+          <div className="divide-y divide-hairline border-y border-hairline">
             {FAQS.map((faq) => (
-              <details key={faq.question} className="group py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-lg font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+              <details key={faq.question} className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-[15px] font-medium text-ink [&::-webkit-details-marker]:hidden">
                   {faq.question}
-                  <ChevronDownIcon className="w-5 h-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180" />
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 text-ink-3 transition-transform duration-200 ease-out group-open:rotate-180"
+                    strokeWidth={1.5}
+                  />
                 </summary>
-                <p className="mt-3 text-gray-600 leading-relaxed">{faq.answer}</p>
+                <p className="max-w-2xl pb-5 text-sm leading-[1.65] text-ink-2">{faq.answer}</p>
               </details>
             ))}
           </div>
-        </section>
-
-        {/* CTA Section */}
-        <section className="max-w-4xl mx-auto px-6 text-center mb-24">
-          <div className="bg-gradient-to-b from-blue-50 to-white border border-blue-100 rounded-3xl p-12 shadow-lg">
-            <h2 className="text-3xl font-bold text-gray-900 mb-6">
-              Ready to skim smarter?
-            </h2>
-            <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
-              Add Feedbite to Chrome and get a summary on any LinkedIn post in
-              one click.
-            </p>
-            <Button
-              size="lg"
-              onClick={handleInstallClick}
-              className="h-14 px-10 text-lg rounded-full bg-linkedin-blue hover:bg-blue-700 shadow-xl transition-all transform hover:-translate-y-1"
-            >
-              Get Feedbite for Free
-              <ArrowRightIcon className="ml-2 w-5 h-5" />
-            </Button>
-            <p className="mt-4 text-sm text-gray-500">
-              Free extension • No account required
-            </p>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-gray-100 py-12">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="flex items-center gap-2">
-            <div className="bg-linkedin-blue text-white p-1.5 rounded-lg">
-              <FileTextIcon className="w-5 h-5" />
-            </div>
-            <span className="text-lg font-bold text-gray-900">Feedbite</span>
-          </div>
-
-          <div className="flex gap-8 text-sm text-gray-500">
-            <Link
-              to="/privacy"
-              className="hover:text-gray-900 transition-colors"
-            >
-              Privacy Policy
-            </Link>
-            <a
-              href={FEEDBACK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 hover:text-gray-900 transition-colors"
-            >
-              <MessageSquareIcon className="w-4 h-4" />
-              Feedback &amp; bugs
-            </a>
-          </div>
-
-          <div className="text-sm text-gray-400">
-            © {new Date().getFullYear()} Feedbite. All rights reserved.
-          </div>
         </div>
-      </footer>
-    </div>
-  );
-};
+      </section>
 
-const FeatureCard = ({
-  icon,
-  title,
-  description,
-  color,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  color: string;
-}) => (
-  <motion.div
-    whileHover={{ y: -5 }}
-    className="p-8 rounded-2xl bg-white border border-gray-100 shadow-subtle hover:shadow-float transition-all duration-300"
-  >
-    <div
-      className={`w-12 h-12 rounded-xl ${color} flex items-center justify-center mb-6`}
-    >
-      {icon}
-    </div>
-    <h3 className="text-xl font-bold text-gray-900 mb-3">{title}</h3>
-    <p className="text-gray-600 leading-relaxed">{description}</p>
-  </motion.div>
-);
+      {/* CTA */}
+      <section className="border-t border-hairline bg-sheet">
+        <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-20 md:flex-row md:items-center md:justify-between">
+          <div>
+            <SectionTitle>Try it on your own feed</SectionTitle>
+            <p className="mt-3 text-base text-ink-2">Free extension. No account. Bring a Groq, OpenAI or Gemini key.</p>
+          </div>
+          <Button size="lg" onClick={openStore}>
+            Add to Chrome
+            <ArrowRight className="!h-[18px] !w-[18px]" strokeWidth={1.5} />
+          </Button>
+        </div>
+      </section>
+    </main>
 
-const Step = ({
-  number,
-  title,
-  description,
-}: {
-  number: string;
-  title: string;
-  description: string;
-}) => (
-  <div className="text-center relative">
-    <div className="text-6xl font-bold text-gray-800 mb-6 font-mono">
-      {number}
-    </div>
-    <h3 className="text-xl font-bold text-white mb-3">{title}</h3>
-    <p className="text-gray-400 leading-relaxed">{description}</p>
+    {/* Footer */}
+    <footer className="border-t border-hairline">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 md:flex-row md:items-center md:justify-between">
+        <Logo />
+        <nav className="flex gap-6 text-sm text-ink-2" aria-label="Footer">
+          <Link to="/privacy" className="transition-colors hover:text-ink">
+            Privacy
+          </Link>
+          <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-ink">
+            Feedback
+          </a>
+        </nav>
+        <p className="text-sm text-ink-3">© {new Date().getFullYear()} Feedbite</p>
+      </div>
+    </footer>
   </div>
 );
 

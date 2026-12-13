@@ -1,54 +1,122 @@
+/*
+ * Feedbite on LinkedIn.
+ * Same tokens as the website (src/index.css): warm paper neutrals, ink text,
+ * one editor's red used for the margin rule and the score.
+ * The panel follows LinkedIn's theme through [data-theme] (set by content.js).
+ */
+
+/* Summarize button: Feedbite's own control, same as the website preview */
 .summarize-btn {
+  --fb-btn-bg: #efe9df;
+  --fb-btn-bg-hover: #e6dfd3;
+  --fb-btn-line: rgba(31, 27, 22, 0.1);
+  --fb-btn-ink: #1f1b16;
+  --fb-pencil: #c8372d;
+
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 6px 8px;
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  color: #0a66c2;
-  /* Fallback */
-  color: var(--color-action, #0a66c2);
-  /* Try to use LinkedIn's variable */
-  font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Fira Sans', Ubuntu, Oxygen, 'Oxygen Sans', Cantarell, 'Droid Sans', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Lucida Grande', Helvetica, Arial, sans-serif;
-  font-size: 16px;
+  gap: 6px;
+  height: 32px;
+  margin-right: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--fb-btn-line);
+  border-radius: 8px;
+  background: var(--fb-btn-bg);
+  color: var(--fb-btn-ink);
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
   font-weight: 600;
-  transition: background-color 0.167s cubic-bezier(0.4, 0, 0.2, 1);
-  margin-right: 4px;
-  /* Nudge down for visual alignment */
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.summarize-btn[data-theme="dark"] {
+  --fb-btn-bg: #2a2724;
+  --fb-btn-bg-hover: #34302c;
+  --fb-btn-line: rgba(239, 233, 222, 0.12);
+  --fb-btn-ink: #efe9de;
+  --fb-pencil: #e0645a;
 }
 
 .summarize-btn:hover {
-  background-color: rgba(112, 181, 249, 0.2);
+  background: var(--fb-btn-bg-hover);
+}
+
+.summarize-btn[aria-expanded="true"] {
+  background: var(--fb-btn-bg-hover);
+  border-color: var(--fb-pencil);
+}
+
+.summarize-btn:active {
+  transform: scale(0.98);
 }
 
 .summarize-btn-icon {
-  width: 20px;
-  height: 20px;
-  margin-right: 6px;
-  stroke: currentColor;
-  stroke-width: 2;
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 
+.summarize-btn-rule {
+  fill: var(--fb-pencil);
+}
+
+/* Panel tokens */
+.summary-panel {
+  --fb-sheet: #fdfbf7;
+  --fb-raised: #efe9df;
+  --fb-ink: #1f1b16;
+  --fb-ink-2: #5e554a;
+  --fb-ink-3: #77706a;
+  --fb-line: rgba(31, 27, 22, 0.1);
+  --fb-pencil: #c8372d;
+  --fb-pencil-ink: #a72d24;
+  --fb-shadow: 0 1px 2px rgba(31, 27, 22, 0.06), 0 12px 32px rgba(31, 27, 22, 0.14);
+}
+
+.summary-panel[data-theme="dark"] {
+  --fb-sheet: #1c1a18;
+  --fb-raised: #2a2724;
+  --fb-ink: #efe9de;
+  --fb-ink-2: #b3aca0;
+  --fb-ink-3: #8f887e;
+  --fb-line: rgba(239, 233, 222, 0.1);
+  --fb-pencil: #e0645a;
+  --fb-pencil-ink: #ec8c84;
+  --fb-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.summarize-btn:focus-visible,
+.summary-panel .close-btn:focus-visible,
+.summary-panel .feedbite-retry-btn:focus-visible {
+  outline: 2px solid var(--fb-pencil, #c8372d);
+  outline-offset: 2px;
+}
+
+/* Panel */
 .summary-panel {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 8px);
   right: 0;
-  width: 400px;
+  width: 360px;
   max-width: 90vw;
-  background: white;
-  border: 1px solid #e0e0e0;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  opacity: 0;
-  transform: translateY(-10px);
-  transition: all 0.3s ease;
-  z-index: 1000;
-  font-family: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  text-align: left;
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
+  border: 1px solid var(--fb-line);
+  border-radius: 12px;
+  background: var(--fb-sheet);
+  box-shadow: var(--fb-shadow);
+  color: var(--fb-ink);
+  font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  text-align: left;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1000;
 }
 
 .summary-panel.show {
@@ -58,190 +126,248 @@
 
 .summary-panel.hide {
   opacity: 0;
-  transform: translateY(-10px);
+  transform: translateY(-4px);
 }
 
-.summary-header {
+.summary-panel *,
+.summary-panel *::before,
+.summary-panel *::after {
+  box-sizing: border-box;
+}
+
+.summary-panel .summary-header {
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px;
-  border-bottom: 1px solid #f3f3f3;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--fb-line);
+  background: var(--fb-sheet);
 }
 
-.summary-title {
+.summary-panel .summary-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--fb-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.summary-panel .feedbite-meta {
+  color: var(--fb-ink-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-panel .feedbite-error-title {
+  color: var(--fb-ink);
+}
+
+.summary-panel .close-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 500;
-  font-size: 15px;
-  /* Increased from 16px */
-  color: #333;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fb-ink-3);
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.summary-content {
+.summary-panel .close-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.summary-panel .close-btn:hover {
+  background: var(--fb-raised);
+  color: var(--fb-ink);
+}
+
+.summary-panel .summary-content {
   padding: 16px;
 }
 
-.tldr-badge {
-  display: inline-flex;
-  background-color: rgba(10, 102, 194, 0.1);
-  color: #0a66c2;
-  border-radius: 16px;
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 500;
-  margin-bottom: 8px;
+/* The signature: an editor's red rule down the left of the summary */
+.summary-panel .feedbite-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--fb-pencil);
 }
 
-.summary-text {
-  font-size: 16px;
-  /* Increased from 14px */
-  color: #4a4a4a;
-  line-height: 1.6;
+.summary-panel .feedbite-rule-error {
+  border-left-color: var(--fb-ink-3);
+}
+
+.summary-panel .summary-text {
   margin: 0;
+  color: var(--fb-ink-2);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
-.feedbite-tldr {
+.summary-panel .feedbite-tldr {
+  color: var(--fb-ink);
+  font-size: 15px;
   font-weight: 600;
-  margin-bottom: 12px;
-  color: #1a1a1a;
+  line-height: 22px;
 }
 
-.feedbite-points {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.feedbite-points li {
-  margin-bottom: 6px;
-}
-
-.feedbite-verdict {
+/* Takeaways */
+.summary-panel .feedbite-points {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-panel .feedbite-points li {
+  position: relative;
+  padding-left: 12px;
+}
+
+.summary-panel .feedbite-points li::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--fb-ink-3);
+}
+
+/* Worth reading? */
+.summary-panel .feedbite-verdict {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
-.feedbite-score {
+.summary-panel .feedbite-score {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #1a1a1a;
+  color: var(--fb-ink-2);
+  font-size: 13px;
 }
 
-.feedbite-stars {
-  color: #c37d16;
-  letter-spacing: 1px;
+.summary-panel .feedbite-pips {
+  display: inline-flex;
+  gap: 2px;
 }
 
-.feedbite-score-value {
-  color: #666;
-  font-weight: 500;
+.summary-panel .feedbite-pip {
+  width: 6px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--fb-raised);
 }
 
-.feedbite-hype {
-  border-radius: 12px;
-  padding: 2px 10px;
+.summary-panel .feedbite-pip-on {
+  background: var(--fb-pencil);
+}
+
+.summary-panel .feedbite-score-value {
+  color: var(--fb-ink-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.feedbite-hype-low {
-  background: #e6f4ea;
-  color: #057642;
+.summary-panel .feedbite-hype {
+  color: var(--fb-ink-3);
+  font-size: 12px;
 }
 
-.feedbite-hype-medium {
-  background: #fdf1dc;
-  color: #915907;
+.summary-panel .feedbite-hype-high {
+  color: var(--fb-pencil-ink);
 }
 
-.feedbite-hype-high {
-  background: #fdecea;
-  color: #b3261e;
-}
-
-.feedbite-divider {
-  border: 0;
-  border-top: 1px solid #eee;
-  margin: 12px 0;
-}
-
-.feedbite-error-title {
-  color: #d32f2f;
-}
-
-.feedbite-retry-btn {
-  margin-top: 12px;
-  padding: 6px 16px;
-  border: 1px solid #0a66c2;
-  border-radius: 16px;
-  background: transparent;
-  color: #0a66c2;
+/* Errors */
+.summary-panel .feedbite-retry-btn {
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--fb-line);
+  border-radius: 8px;
+  background: var(--fb-sheet);
+  color: var(--fb-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.feedbite-retry-btn:hover {
-  background-color: rgba(10, 102, 194, 0.08);
+.summary-panel .feedbite-retry-btn:hover {
+  background: var(--fb-raised);
 }
 
-.summarize-btn:focus-visible,
-.close-btn:focus-visible,
-.feedbite-retry-btn:focus-visible {
-  outline: 2px solid #0a66c2;
-  outline-offset: 2px;
-}
-
-.close-btn {
-  width: 40px;
-  /* Increased from 32px */
-  height: 40px;
-  /* Increased from 32px */
-  padding: 0;
+/* Loading */
+.summary-panel .spinner {
+  display: inline-block;
+  align-self: center;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--fb-line);
+  border-top-color: var(--fb-ink-2);
   border-radius: 50%;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  color: #666;
-  display: flex;
+  animation: feedbite-spin 800ms linear infinite;
+}
+
+.summary-panel .summary-title:has(.spinner) {
   align-items: center;
-  justify-content: center;
-  transition: background-color 0.2s ease;
-  font-size: 24px;
-  /* Ensure icon is large enough */
 }
 
-.close-btn:hover {
-  background-color: rgba(0, 0, 0, 0.08);
-  color: #333;
+.summary-panel .feedbite-placeholder {
+  gap: 8px;
+  border-left-color: var(--fb-line);
 }
 
-.spinner {
-  border: 3px solid rgba(10, 102, 194, 0.1);
-  border-radius: 50%;
-  border-top: 3px solid #0a66c2;
-  width: 24px;
-  height: 24px;
-  animation: spin 1s linear infinite;
+.summary-panel .feedbite-placeholder span {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--fb-raised);
 }
 
-@keyframes spin {
-  0% {
-    transform: rotate(0deg);
+.summary-panel .feedbite-placeholder span:nth-child(1) { width: 92%; }
+.summary-panel .feedbite-placeholder span:nth-child(2) { width: 78%; }
+.summary-panel .feedbite-placeholder span:nth-child(3) { width: 54%; }
+
+@keyframes feedbite-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary-panel,
+  .summarize-btn {
+    transition: none;
   }
 
-  100% {
-    transform: rotate(360deg);
+  .summary-panel .spinner {
+    animation-duration: 2s;
   }
 }

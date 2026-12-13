@@ -61,7 +61,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const model = modelInput.value.trim();
 
     if (!apiKey) {
-      showStatus('Please enter an API key', 'error');
+      showStatus('Enter an API key', 'error');
       return;
     }
 
@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (warning) {
       showStatus(warning, 'warning', { persist: true });
     } else {
-      showStatus('Key verified and saved!', 'success');
+      showStatus('Key verified and saved', 'success');
     }
   });
 
@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const config = PROVIDERS[provider];
     providerSelect.value = provider;
 
-    apiKeyLabel.textContent = `${config.name} API Key`;
+    apiKeyLabel.textContent = `${config.name} API key`;
     apiKeyInput.placeholder = config.keyPlaceholder;
     apiKeyInput.value = stored[`${provider}ApiKey`] || '';
     removeKeyBtn.hidden = !apiKeyInput.value;
@@ -155,7 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function setBusy(busy) {
     saveBtn.disabled = busy;
-    saveBtn.querySelector('span').textContent = busy ? 'Verifying…' : 'Verify & Save';
+    saveBtn.querySelector('span').textContent = busy ? 'Verifying…' : 'Verify and save';
   }
 
   function clearStatus() {
