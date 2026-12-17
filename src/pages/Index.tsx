@@ -16,8 +16,8 @@ import Logo from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 
 const STORE_URL = "https://chromewebstore.google.com/detail/mnbbbmdiphmdplpgoligldmnifckogfc";
-const DEMO_URL = "https://www.loom.com/share/c5028891276d46d983ca7ea387eac51a";
-const DEMO_EMBED_URL = "https://www.loom.com/embed/c5028891276d46d983ca7ea387eac51a";
+const DEMO_VIDEO = "/demo/feedbite-demo.mp4";
+const DEMO_POSTER = "/demo/feedbite-demo-poster.jpg";
 const FEEDBACK_URL = "https://github.com/shubhamvbuilds/feedbite/issues";
 
 const NAV = [
@@ -228,24 +228,22 @@ const Index = () => (
       {/* Demo */}
       <section id="demo" className="scroll-mt-16 border-t border-hairline">
         <div className="mx-auto max-w-4xl px-6 py-24">
-          <SectionTitle>See it on a real feed</SectionTitle>
-          <p className="mt-4 text-base leading-[1.6] text-ink-2">Install, add a key, summarize a post. About two minutes.</p>
+          <SectionTitle>See it in action</SectionTitle>
+          <p className="mt-4 text-base leading-[1.6] text-ink-2">
+            Add a key, click Summarize, pick how you read. Under 40 seconds.
+          </p>
           <div className="relative mt-10 aspect-video overflow-hidden rounded-2xl border border-hairline bg-raised shadow-float">
-            <iframe
-              src={DEMO_EMBED_URL}
-              title="Feedbite demo video"
-              loading="lazy"
-              allow="fullscreen; picture-in-picture"
-              allowFullScreen
-              className="absolute inset-0 h-full w-full"
+            <video
+              src={DEMO_VIDEO}
+              poster={DEMO_POSTER}
+              controls
+              playsInline
+              muted
+              preload="metadata"
+              aria-label="Feedbite demo: adding a Groq key, summarizing a post, switching to key takeaways and dark mode"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           </div>
-          <p className="mt-4 text-sm text-ink-3">
-            Video not loading?{" "}
-            <a href={DEMO_URL} target="_blank" rel="noopener noreferrer" className="text-pencil-ink hover:underline">
-              Watch it on Loom
-            </a>
-          </p>
         </div>
       </section>
 
