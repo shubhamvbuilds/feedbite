@@ -5,6 +5,8 @@ AI summaries for LinkedIn posts. Feedbite is a Chrome extension that adds a **Su
 - **Chrome Web Store:** https://chromewebstore.google.com/detail/mnbbbmdiphmdplpgoligldmnifckogfc
 - **Feedback and bugs:** https://github.com/shubhamvbuilds/feedbite/issues
 
+![Feedbite landing page: a LinkedIn post with its one-click summary](docs/screenshots/landing.png)
+
 ## Features
 
 - One-click summaries next to each post's menu, in any LinkedIn language
