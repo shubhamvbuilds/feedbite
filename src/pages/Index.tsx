@@ -148,6 +148,7 @@ const Index = () => (
                 <a
                   key={item.href}
                   href={item.href}
+                  onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}
                   className="flex h-9 items-center rounded-lg px-3 text-sm text-ink-2 hover:bg-raised hover:text-ink"
                 >
                   {item.label}
@@ -161,7 +162,7 @@ const Index = () => (
 
     <main>
       {/* Hero */}
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-24 pt-12 lg:min-h-[calc(100vh-64px)] lg:grid-cols-[1fr_1.1fr] lg:gap-16 lg:py-16">
+      <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-6 pb-24 pt-12 lg:min-h-[calc(100vh-64px)] lg:grid-cols-[1fr_1.1fr] lg:gap-16 lg:py-16">
         <div className="fade-rise">
           <h1 className="font-serif text-[40px] font-normal leading-[1.05] tracking-[-0.02em] text-ink sm:text-[56px] lg:text-[64px] lg:tracking-[-0.03em]">
             The short version of every LinkedIn post
